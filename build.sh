@@ -664,11 +664,14 @@ if (( TEST )); then
         Sources/Vorssaint/Services/LayoutSwitcher/LayoutRussianEnglishRules.swift
         Sources/Vorssaint/Services/LayoutSwitcher/LayoutCorrectionWatch.swift
         Sources/Vorssaint/Services/LayoutSwitcher/LayoutOwnSwitches.swift
+        Sources/Vorssaint/Services/LayoutSwitcher/LayoutChangeSoundSupport.swift
+        Sources/Vorssaint/Services/LayoutSwitcher/LayoutChangeSound.swift
         Sources/Vorssaint/Services/LayoutSwitcher/LayoutSentenceContext.swift
         Sources/Vorssaint/Services/LayoutSwitcher/LayoutPendingRun.swift
         Sources/Vorssaint/Services/LayoutSwitcher/LayoutVocabulary.swift
         Sources/Vorssaint/Core/LayoutSwitcherStrings.swift
         Sources/Vorssaint/Core/LayoutSwitcherExclusionStrings.swift
+        Sources/Vorssaint/Core/LayoutChangeSoundStrings.swift
         Sources/Vorssaint/Core/ScreenshotRepeatRegionStrings.swift
         Sources/Vorssaint/Core/SwitcherFullscreenScopeStrings.swift
         Sources/Vorssaint/Services/YouTubeTranscriber/YouTubeTranscriberSupport.swift

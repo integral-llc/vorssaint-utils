@@ -275,6 +275,7 @@ struct MetricsTests {
                 LayoutRuEnTokenTests.run(suite)
                 LayoutIndependentCorpusTests.run(suite)
                 LayoutUserIntentTests.run(suite)
+                LayoutChangeSoundTests.run(suite)
             }),
             ("tv-cast", { TVCastTests.run(suite) }),
         ]

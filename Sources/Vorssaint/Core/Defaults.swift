@@ -347,6 +347,8 @@ enum DefaultsKey {
     // key lists: typed text stays on the Mac it was typed on.
     static let layoutSwitcherVocabulary = "layoutSwitcherVocabulary"
     static let layoutSwitcherExcludedApps = "layoutSwitcherExcludedApps" // [bundle id] where nothing is corrected unasked
+    static let layoutChangeSoundEnabled = "layoutChangeSoundEnabled" // a sound on every keyboard layout change
+    static let layoutChangeSoundName = "layoutChangeSoundName"       // alert sound file name, without extension
     static let panelControlLayoutSwitcher = "panelControlLayoutSwitcher"
     static let transcriberLocation = "transcriberLocation"       // TranscriptionLocation.rawValue
     static let transcriberRemoteHost = "transcriberRemoteHost"   // host of a whisper.cpp server
@@ -1692,6 +1694,8 @@ enum Defaults {
         DefaultsKey.layoutSwitcherMinimumWordLength: defaultLayoutSwitcherWordLength,
         DefaultsKey.layoutSwitcherAutomatic: false,
         DefaultsKey.layoutSwitcherExcludedApps: [String](),
+        DefaultsKey.layoutChangeSoundEnabled: true,
+        DefaultsKey.layoutChangeSoundName: LayoutChangeSoundSupport.defaultSoundName,
         DefaultsKey.transcriberLocation: TranscriptionLocation.local.rawValue,
         DefaultsKey.transcriberRemoteHost: "",
         DefaultsKey.transcriberModel: defaultTranscriberModel,

@@ -279,7 +279,10 @@ final class FeatureRuntime: ObservableObject {
         .middleClick: { MiddleClickService.shared.syncWithPreferences() },
         .mouseClickDebounce: { MouseClickDebounceService.shared.syncWithPreferences() },
         .keyboardDebounce: { KeyboardDebounceService.shared.syncWithPreferences() },
-        .layoutSwitcher: { LayoutSwitcherService.shared.syncWithPreferences() },
+        .layoutSwitcher: {
+            LayoutSwitcherService.shared.syncWithPreferences()
+            LayoutChangeSound.shared.syncWithPreferences()
+        },
         .youtubeTranscriber: { YouTubeTranscriberService.shared.syncWithPreferences() },
         .tvCast: { TVCastService.shared.syncWithPreferences() },
         .quitWindowProtection: { QuitProtectionService.shared.syncWithPreferences() },

@@ -765,6 +765,7 @@ final class CommandBarService: ObservableObject {
             guard InputSourceSelection.select(sourceID: target) else { return }
             // Borrowed, not chosen: the island keeps its layout notice quiet.
             NotchService.shared.noteOwnInputSourceSwitch(to: target)
+            LayoutChangeSound.shared.noteOwnSwitch(to: target)
             self.suspendedInputSourceID = currentID
         }
         if Thread.isMainThread {
@@ -798,6 +799,7 @@ final class CommandBarService: ObservableObject {
         guard let sourceID = suspendedInputSourceID,
               InputSourceSelection.select(sourceID: sourceID) else { return }
         NotchService.shared.noteOwnInputSourceSwitch(to: sourceID)
+        LayoutChangeSound.shared.noteOwnSwitch(to: sourceID)
         suspendedInputSourceID = nil
     }
 
