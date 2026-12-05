@@ -3,8 +3,8 @@
 
 import Foundation
 
-/// The sound on a keyboard layout change: when it is on, which sound plays,
-/// and that its preferences travel like the rest.
+/// The sound on a keyboard layout change: when it is on, which sound each
+/// layout plays, and that its preferences travel like the rest.
 enum LayoutChangeSoundTests {
     static func run(_ suite: TestSuite) {
         let domain = "com.vorssaint.tests.layout-change-sound"
@@ -24,29 +24,49 @@ enum LayoutChangeSoundTests {
         suite.expect(!LayoutChangeSoundSupport.isEnabled(in: defaults),
                      "removing the Layout Switcher from the hub silences it, since its page is gone")
 
-        let available = ["Glass", "Pop", "Tink"]
-        suite.expect(LayoutChangeSoundSupport.resolvedSoundName(stored: "Glass", available: available) == "Glass",
-                     "a sound this Mac ships plays as chosen")
-        suite.expect(LayoutChangeSoundSupport.resolvedSoundName(stored: "Missing", available: available)
-                        == LayoutChangeSoundSupport.defaultSoundName,
-                     "a sound this Mac lacks falls back to the default")
-        suite.expect(LayoutChangeSoundSupport.resolvedSoundName(stored: nil, available: ["Tink"]) == "Tink",
-                     "without the default either, the first sound plays rather than none")
+        let available = ["Basso", "Glass", "Morse", "Pop", "Tink"]
+        let english = "com.apple.keylayout.US", russian = "com.apple.keylayout.Russian"
+        let fresh = LayoutChangeSoundSupport.assignedSounds(layoutIDs: [english, russian], chosen: [:],
+                                                            available: available)
+        suite.expect(fresh[english] == "Pop" && fresh[russian] == "Glass",
+                     "with nothing picked, layouts take distinct sounds in enabled order")
+        let picked = LayoutChangeSoundSupport.assignedSounds(layoutIDs: [english, russian],
+                                                             chosen: [russian: "Pop"], available: available)
+        suite.expect(picked[russian] == "Pop" && picked[english] == "Glass",
+                     "a layout with no pick avoids the sound another layout picked")
+        let missing = LayoutChangeSoundSupport.assignedSounds(layoutIDs: [english, russian],
+                                                              chosen: [english: "Missing", russian: "Basso"],
+                                                              available: available)
+        suite.expect(missing[russian] == "Basso" && missing[english] == "Pop",
+                     "a pick this Mac cannot play falls back to a free default rather than silence")
+        let crowded = LayoutChangeSoundSupport.assignedSounds(layoutIDs: ["a", "b", "c"], chosen: [:],
+                                                              available: ["Tink", "Pop"])
+        suite.expect(crowded["a"] == "Pop" && crowded["b"] == "Tink" && crowded["c"] == "Tink",
+                     "more layouts than sounds still play something, after the distinct ones run out")
+        suite.expect(Set(LayoutChangeSoundSupport.defaultSoundRotation).count
+                        == LayoutChangeSoundSupport.defaultSoundRotation.count
+                     && Set(LayoutChangeSoundSupport.defaultSoundRotation)
+                        .isSubset(of: TextSnippetSupport.fallbackAlertSoundNames),
+                     "the default sounds are distinct and ones macOS ships")
+
+        defaults.set([russian: "Glass"], forKey: DefaultsKey.layoutChangeSounds)
+        suite.expect(LayoutChangeSoundSupport.chosenSounds(in: defaults) == [russian: "Glass"],
+                     "per-layout picks read back as stored")
+        defaults.set("garbage", forKey: DefaultsKey.layoutChangeSounds)
+        suite.expect(LayoutChangeSoundSupport.chosenSounds(in: defaults).isEmpty,
+                     "a malformed value reads as no picks")
 
         suite.expect(Defaults.registeredDefaults[DefaultsKey.layoutChangeSoundEnabled] as? Bool == true,
                      "the layout change sound is on until turned off")
-        suite.expect(Defaults.registeredDefaults[DefaultsKey.layoutChangeSoundName] as? String
-                        == LayoutChangeSoundSupport.defaultSoundName,
-                     "the layout change sound starts on its own default")
-        suite.expect(TextSnippetSupport.fallbackAlertSoundNames.contains(LayoutChangeSoundSupport.defaultSoundName),
-                     "the default is a sound macOS ships")
+        suite.expect((Defaults.registeredDefaults[DefaultsKey.layoutChangeSounds] as? [String: String])?.isEmpty == true,
+                     "no layout has a sound picked until one is")
         suite.expect(SettingsBackupSupport.exportKeys().isSuperset(of: [DefaultsKey.layoutChangeSoundEnabled,
-                                                                        DefaultsKey.layoutChangeSoundName]),
+                                                                        DefaultsKey.layoutChangeSounds]),
                      "layout change sound preferences travel in backup")
 
         for language in AppLanguage.allCases {
             let text = FeatureStrings.layoutChangeSound(language)
-            suite.expect([text.toggle, text.caption, text.pickerLabel, text.unavailable].allSatisfy { !$0.isEmpty },
+            suite.expect([text.toggle, text.caption].allSatisfy { !$0.isEmpty },
                          "layout change sound strings are filled in for \(language)")
         }
     }

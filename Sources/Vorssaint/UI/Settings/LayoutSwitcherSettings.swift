@@ -11,8 +11,6 @@ struct LayoutSwitcherSettings: View {
     @AppStorage(DefaultsKey.layoutSwitcherAutomatic) private var automatic = false
     @AppStorage(DefaultsKey.layoutSwitcherMinimumWordLength) private var minimumLength =
         Defaults.defaultLayoutSwitcherWordLength
-    @AppStorage(DefaultsKey.layoutChangeSoundEnabled) private var soundEnabled = true
-    @AppStorage(DefaultsKey.layoutChangeSoundName) private var soundName = LayoutChangeSoundSupport.defaultSoundName
 
     /// The button's only feedback: nothing else on the page changes when the
     /// words go. Reopening the page offers it again.
@@ -22,7 +20,6 @@ struct LayoutSwitcherSettings: View {
     @State private var refusedWords = LayoutVocabulary.shared.refusedWords
 
     private var text: LayoutSwitcherStrings { FeatureStrings.layoutSwitcher(l10n.language) }
-    private var soundText: LayoutChangeSoundStrings { FeatureStrings.layoutChangeSound(l10n.language) }
 
     var body: some View {
         Form {
@@ -44,34 +41,7 @@ struct LayoutSwitcherSettings: View {
                 }
             }
 
-            // Not tied to the correction toggle: the sound marks every
-            // layout change, including ones nothing here corrected.
-            Section {
-                Toggle(soundText.toggle, isOn: $soundEnabled)
-                    .onChange(of: soundEnabled) { _, _ in
-                        LayoutChangeSound.shared.syncWithPreferences()
-                    }
-                Text(soundText.caption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if soundEnabled {
-                    Picker(soundText.pickerLabel, selection: $soundName) {
-                        ForEach(AlertSoundStrings.sortedNames(TextSnippetSupport.alertSoundNames,
-                                                              language: l10n.language), id: \.self) { name in
-                            Text(AlertSoundStrings.displayName(for: name, language: l10n.language)).tag(name)
-                        }
-                        // A name from another Mac's backup needs its own row,
-                        // or the picker shows an empty selection.
-                        if LayoutChangeSoundSupport.resolvedSoundName(stored: soundName) != soundName {
-                            Text(soundText.unavailable).tag(soundName)
-                        }
-                    }
-                    .onChange(of: soundName) { _, _ in
-                        LayoutChangeSound.shared.syncWithPreferences()
-                        LayoutChangeSound.shared.preview()
-                    }
-                }
-            }
+            LayoutChangeSoundSection()
 
             Section {
                 ShortcutPreferenceRow(role: .layoutSwitcher,

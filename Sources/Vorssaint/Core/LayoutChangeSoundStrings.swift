@@ -6,8 +6,6 @@ import Foundation
 struct LayoutChangeSoundStrings {
     let toggle: String
     let caption: String
-    let pickerLabel: String
-    let unavailable: String
 }
 
 extension FeatureStrings {
@@ -35,106 +33,76 @@ extension FeatureStrings {
 extension LayoutChangeSoundStrings {
     static let enUS = LayoutChangeSoundStrings(
         toggle: "Play a sound when the layout changes",
-        caption: "Plays on the default output device at the main volume, whether you switch by hand, with a shortcut or a correction switches for you.",
-        pickerLabel: "Sound",
-        unavailable: "Sound unavailable"
+        caption: "Each layout plays its own sound, so you hear which one you switched to. Plays on the default output device at the main volume."
     )
 
     static let ptBR = LayoutChangeSoundStrings(
         toggle: "Tocar um som ao mudar o layout",
-        caption: "Toca no dispositivo de saída padrão, no volume principal, seja a troca feita à mão, por atalho ou por uma correção.",
-        pickerLabel: "Som",
-        unavailable: "Som indisponível"
+        caption: "Cada layout toca seu próprio som, para você ouvir para qual trocou. Toca no dispositivo de saída padrão, no volume principal."
     )
 
     static let tr = LayoutChangeSoundStrings(
         toggle: "Düzen değişince ses çal",
-        caption: "Elle, kısayolla ya da bir düzeltmeyle değişsin, varsayılan çıkış aygıtında ana ses düzeyinde çalar.",
-        pickerLabel: "Ses",
-        unavailable: "Ses kullanılamıyor"
+        caption: "Her düzen kendi sesini çalar, böylece hangisine geçtiğinizi duyarsınız. Varsayılan çıkış aygıtında ana ses düzeyinde çalar."
     )
 
     static let ru = LayoutChangeSoundStrings(
         toggle: "Звук при смене раскладки",
-        caption: "Звучит через устройство вывода по умолчанию на основной громкости, как бы раскладка ни сменилась: вручную, сочетанием клавиш или исправлением.",
-        pickerLabel: "Звук",
-        unavailable: "Звук недоступен"
+        caption: "У каждой раскладки свой звук, так что на слух понятно, на какую вы переключились. Звучит через устройство вывода по умолчанию на основной громкости."
     )
 
     static let es = LayoutChangeSoundStrings(
         toggle: "Reproducir un sonido al cambiar la distribución",
-        caption: "Suena en el dispositivo de salida predeterminado, al volumen principal, tanto si cambias a mano como con un atajo o por una corrección.",
-        pickerLabel: "Sonido",
-        unavailable: "Sonido no disponible"
+        caption: "Cada distribución tiene su propio sonido, así sabes de oído a cuál cambiaste. Suena en el dispositivo de salida predeterminado, al volumen principal."
     )
 
     static let sk = LayoutChangeSoundStrings(
         toggle: "Prehrať zvuk pri zmene rozloženia",
-        caption: "Zaznie na predvolenom výstupnom zariadení pri hlavnej hlasitosti, či rozloženie zmeníte ručne, skratkou, alebo ho zmení oprava.",
-        pickerLabel: "Zvuk",
-        unavailable: "Zvuk nie je k dispozícii"
+        caption: "Každé rozloženie má vlastný zvuk, takže počujete, na ktoré ste prepli. Zaznie na predvolenom výstupnom zariadení pri hlavnej hlasitosti."
     )
 
     static let de = LayoutChangeSoundStrings(
         toggle: "Ton beim Wechsel der Belegung",
-        caption: "Spielt über das Standardausgabegerät mit der Hauptlautstärke, ob du von Hand, per Kurzbefehl oder durch eine Korrektur wechselst.",
-        pickerLabel: "Ton",
-        unavailable: "Ton nicht verfügbar"
+        caption: "Jede Belegung hat ihren eigenen Ton, so hörst du, zu welcher du gewechselt hast. Spielt über das Standardausgabegerät mit der Hauptlautstärke."
     )
 
     static let fr = LayoutChangeSoundStrings(
         toggle: "Jouer un son au changement de disposition",
-        caption: "Joué sur la sortie audio par défaut, au volume principal, que vous changiez à la main, par un raccourci ou qu’une correction change pour vous.",
-        pickerLabel: "Son",
-        unavailable: "Son indisponible"
+        caption: "Chaque disposition a son propre son, pour entendre vers laquelle vous avez basculé. Joué sur la sortie audio par défaut, au volume principal."
     )
 
     static let it = LayoutChangeSoundStrings(
         toggle: "Riproduci un suono al cambio di layout",
-        caption: "Suona sul dispositivo di uscita predefinito al volume principale, sia che cambi a mano, con una scorciatoia o tramite una correzione.",
-        pickerLabel: "Suono",
-        unavailable: "Suono non disponibile"
+        caption: "Ogni layout ha il suo suono, così senti a quale sei passato. Suona sul dispositivo di uscita predefinito al volume principale."
     )
 
     static let ja = LayoutChangeSoundStrings(
         toggle: "入力ソースの切り替え時にサウンドを再生",
-        caption: "手動、ショートカット、修正のどれで切り替わっても、デフォルトの出力装置からメイン音量で再生します。",
-        pickerLabel: "サウンド",
-        unavailable: "利用できないサウンド"
+        caption: "入力ソースごとに別のサウンドが鳴るので、どれに切り替えたか耳でわかります。デフォルトの出力装置からメイン音量で再生します。"
     )
 
     static let ko = LayoutChangeSoundStrings(
         toggle: "레이아웃이 바뀔 때 소리 재생",
-        caption: "직접, 단축키로 또는 교정으로 바뀌어도 기본 출력 기기에서 주 음량으로 재생됩니다.",
-        pickerLabel: "소리",
-        unavailable: "사용할 수 없는 소리"
+        caption: "레이아웃마다 다른 소리가 나서 어느 레이아웃으로 바뀌었는지 귀로 알 수 있습니다. 기본 출력 기기에서 주 음량으로 재생됩니다."
     )
 
     static let zhHans = LayoutChangeSoundStrings(
         toggle: "切换键盘布局时播放声音",
-        caption: "无论是手动、用快捷键还是由纠正切换，都会以主音量在默认输出设备上播放。",
-        pickerLabel: "声音",
-        unavailable: "声音不可用"
+        caption: "每种布局都有自己的声音，一听就知道切换到了哪一种。以主音量在默认输出设备上播放。"
     )
 
     static let zhTW = LayoutChangeSoundStrings(
         toggle: "切換鍵盤配置時播放聲音",
-        caption: "無論是手動、用快速鍵或由修正切換，都會以主音量在預設輸出裝置上播放。",
-        pickerLabel: "聲音",
-        unavailable: "聲音無法使用"
+        caption: "每種配置都有自己的聲音，一聽就知道切換到哪一種。以主音量在預設輸出裝置上播放。"
     )
 
     static let zhHK = LayoutChangeSoundStrings(
         toggle: "切換鍵盤配置時播放聲音",
-        caption: "無論是手動、用快速鍵或由修正切換，都會以主音量在預設輸出裝置上播放。",
-        pickerLabel: "聲音",
-        unavailable: "聲音無法使用"
+        caption: "每種配置都有自己的聲音，一聽就知道切換到哪一種。以主音量在預設輸出裝置上播放。"
     )
 
     static let uk = LayoutChangeSoundStrings(
         toggle: "Звук під час зміни розкладки",
-        caption: "Звучить через пристрій виводу за замовчуванням на основній гучності, хоч би як змінилася розкладка: вручну, сполученням клавіш чи виправленням.",
-        pickerLabel: "Звук",
-        unavailable: "Звук недоступний"
+        caption: "Кожна розкладка має свій звук, тож на слух зрозуміло, на яку ви перемкнулися. Звучить через пристрій виводу за замовчуванням на основній гучності."
     )
 }
