@@ -645,6 +645,8 @@ enum DefaultsKey {
     static let colorPickerBareHex = "colorPickerBareHex"     // copy HEX without the leading #
     static let screenOCRShortcutEnabled = "screenOCRShortcutEnabled"
     static let screenOCRShortcut = "screenOCRShortcut"
+    static let screenQRShortcutEnabled = "screenQRShortcutEnabled"
+    static let screenQRShortcut = "screenQRShortcut"
     static let screenOCRRemoveLineBreaks = "screenOCRRemoveLineBreaks"
     static let screenOCRDetectQRCodes = "screenOCRDetectQRCodes" // QR content wins over OCR text
     static let micMuteShortcutEnabled = "micMuteShortcutEnabled"
@@ -728,6 +730,7 @@ enum DefaultsKey {
     static let screenshotShowCaptureMenuOnShortcut = "screenshotShowCaptureMenuOnShortcut"
     static let recorderShowCaptureMenuOnShortcut = "recorderShowCaptureMenuOnShortcut"
     static let screenOCRShowCaptureMenuOnShortcut = "screenOCRShowCaptureMenuOnShortcut"
+    static let screenQRShowCaptureMenuOnShortcut = "screenQRShowCaptureMenuOnShortcut"
     static let colorPickerShowCaptureMenuOnShortcut = "colorPickerShowCaptureMenuOnShortcut"
     // Screenshot capture and editor.
     static let screenshotShortcutEnabled = "screenshotShortcutEnabled"
@@ -911,6 +914,10 @@ enum DefaultsKey {
     static let notchCameraFitHeight = "notchCameraFitHeight"
     static let notchHapticFeedback = "notchHapticFeedback"
     static let notchTranslucentBackground = "notchTranslucentBackground"
+    // Glass in place of the closed island's solid black, with its tint and blur.
+    static let notchRestingGlass = "notchRestingGlass"
+    static let notchRestingGlassTint = "notchRestingGlassTint"
+    static let notchRestingGlassFrost = "notchRestingGlassFrost"
     static let notchShelf = "notchShelf"
     static let notchDragReveal = "notchDragReveal"
     static let notchCaptureControls = "notchCaptureControls"
@@ -953,6 +960,7 @@ enum DefaultsKey {
     static let notchCalendarCountdown = "notchCalendarCountdown"
     static let notchCalendarCountdownLead = "notchCalendarCountdownLead" // minutes before a start, chosen events included
     static let notchCalendarTimeLeft = "notchCalendarTimeLeft" // the event under way counts down to its end
+    static let notchCalendarJoinButton = "notchCalendarJoinButton" // Join on the closed island for a meeting link
     static let notchCalendarWeekNumbers = "notchCalendarWeekNumbers" // the month grid numbers its weeks
     static let notchCalendarLayout = "notchCalendarLayout" // NotchCalendarLayout: week | month, the Calendar page's month switch
     static let notchCalendarExcluded = "notchCalendarExcluded" // [EKCalendar.calendarIdentifier] left out of the island
@@ -1004,6 +1012,7 @@ enum DefaultsKey {
     static let notchLowBatteryMenuBar = "notchLowBatteryMenuBar"
     static let notchHoverDelay = "notchHoverDelay"
     static let notchCloseDelay = "notchCloseDelay"
+    static let notchCloseOnPointerExit = "notchCloseOnPointerExit"
     static let notchReturnHome = "notchReturnHome"
     static let notchHomeModule = "notchHomeModule"
     static let notchOpensActivity = "notchOpensActivity"
@@ -1015,6 +1024,7 @@ enum DefaultsKey {
     static let notchQuickAccessThird = "notchQuickAccessThird"
     static let notchVolume = "notchVolume"
     static let notchInputSource = "notchInputSource"
+    static let notchLevelBelow = "notchLevelBelow" // the open island shows volume, brightness and keyboard light readings in a row along its bottom
     static let notchMicrophone = "notchMicrophone"
     static let notchBrightness = "notchBrightness"
     static let notchBattery = "notchBattery"
@@ -1545,6 +1555,9 @@ enum Defaults {
         DefaultsKey.notchCameraFitHeight: 0.0,
         DefaultsKey.notchHapticFeedback: true,
         DefaultsKey.notchTranslucentBackground: false,
+        DefaultsKey.notchRestingGlass: false,
+        DefaultsKey.notchRestingGlassTint: NotchRestingGlass.defaultTint,
+        DefaultsKey.notchRestingGlassFrost: NotchRestingGlass.defaultFrost,
         DefaultsKey.notchShelf: true,
         DefaultsKey.notchDragReveal: true,
         DefaultsKey.notchCaptureControls: true,
@@ -1574,6 +1587,7 @@ enum Defaults {
         DefaultsKey.notchCalendarCountdown: false,
         DefaultsKey.notchCalendarCountdownLead: NotchCalendarSupport.defaultCountdownLeadMinutes,
         DefaultsKey.notchCalendarTimeLeft: false,
+        DefaultsKey.notchCalendarJoinButton: false,
         DefaultsKey.notchCalendarWeekNumbers: false,
         DefaultsKey.notchCalendarLayout: NotchCalendarLayout.defaultValue.rawValue,
         DefaultsKey.notchCalendarExcluded: [String](),
@@ -1629,6 +1643,7 @@ enum Defaults {
         DefaultsKey.notchLowBatteryMenuBar: true,
         DefaultsKey.notchHoverDelay: NotchSupport.defaultHoverDelay,
         DefaultsKey.notchCloseDelay: NotchSupport.defaultCloseDelay,
+        DefaultsKey.notchCloseOnPointerExit: false,
         DefaultsKey.notchReturnHome: false,
         DefaultsKey.notchHomeModule: NotchModule.controls.rawValue,
         DefaultsKey.notchOpensActivity: true,
@@ -1637,6 +1652,7 @@ enum Defaults {
         DefaultsKey.notchQuickAccessLayout: Data(),
         DefaultsKey.notchVolume: true,
         DefaultsKey.notchInputSource: true,
+        DefaultsKey.notchLevelBelow: false,
         DefaultsKey.notchMicrophone: true,
         DefaultsKey.notchBrightness: true,
         DefaultsKey.notchBattery: true,
@@ -1936,6 +1952,8 @@ enum Defaults {
         DefaultsKey.colorPickerBareHex: false,
         DefaultsKey.screenOCRShortcutEnabled: false,
         DefaultsKey.screenOCRShortcut: GlobalShortcut.screenOCRDefault.storageValue,
+        DefaultsKey.screenQRShortcutEnabled: false,
+        DefaultsKey.screenQRShortcut: GlobalShortcut.screenQRDefault.storageValue,
         DefaultsKey.screenOCRRemoveLineBreaks: false,
         DefaultsKey.screenOCRDetectQRCodes: true,
         DefaultsKey.micMuteShortcutEnabled: false,
@@ -2004,7 +2022,8 @@ enum Defaults {
         DefaultsKey.panelUtilityPortManager: true,
         DefaultsKey.screenshotShowCaptureMenuOnShortcut: true,
         DefaultsKey.recorderShowCaptureMenuOnShortcut: true,
-        DefaultsKey.screenOCRShowCaptureMenuOnShortcut: true,
+        DefaultsKey.screenOCRShowCaptureMenuOnShortcut: false,
+        DefaultsKey.screenQRShowCaptureMenuOnShortcut: false,
         DefaultsKey.colorPickerShowCaptureMenuOnShortcut: true,
         DefaultsKey.screenshotScrollingAutoScroll: false,
         DefaultsKey.screenshotScrollingShortcutEnabled: false,

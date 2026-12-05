@@ -32,6 +32,7 @@ enum NotchCompactTests {
         }
     }
     final class NotchService: ObservableObject {
+        static let shared = NotchService()
         var presentationWindow: NSWindow?
         @Published var scratchpadCloseSerial = 0
         @Published var scratchpadFindSerial = 0
@@ -40,7 +41,8 @@ enum NotchCompactTests {
         var selected = NotchModule.controls
         var musicShowsVolume = false
         var notice: NotchNotice?
-        var showingSections = false
+        @Published var showingSections = false
+        @Published var pinned = false
         var modules: [NotchModule] = [.controls, .music]
         var geometry = NotchGeometry(screen: CGRect(x: 0, y: 0, width: 1440, height: 900),
                                      safeAreaTop: 0, cameraWidth: 0, layout: .custom,
@@ -51,6 +53,9 @@ enum NotchCompactTests {
             return result
         }
         func perform(_ action: () -> Void) { action() }
+        func toggleSections() { showingSections.toggle() }
+        func openSettings() {}
+        func collapse() {}
     }
     final class NotchTimerService {
         static let shared = NotchTimerService()
