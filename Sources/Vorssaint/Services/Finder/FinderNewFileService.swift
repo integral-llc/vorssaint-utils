@@ -190,7 +190,7 @@ enum FinderNewFileService {
                     panel.directoryURL = URL(fileURLWithPath: suggestedPath, isDirectory: true)
                 }
                 NSApp.activate(ignoringOtherApps: true)
-                panel.begin { [weak panel] response in
+                panel.begin { [weak panel = panel] response in
                     guard let panel, destinationPanel === panel else { return }
                     destinationPanel = nil
                     guard response == .OK, let directory = panel.url, !quitting,
