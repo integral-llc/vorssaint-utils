@@ -13,8 +13,8 @@ final class ClipboardClipShortcutService: ObservableObject, ClipboardClipShortcu
 
     private static let signature: OSType = 0x5655_4353 // 'VUCS'
 
-    /// Clips whose saved combination a Vorssaint shortcut has taken since,
-    /// for the recorder row to warn about.
+    /// Clips whose saved combination a Vorssaint shortcut has taken since, or
+    /// that another app holds, for the recorder row to warn about.
     @Published private(set) var conflicts: [UUID: ClipboardClipShortcuts.Rejection] = [:]
 
     private var reconciler = ClipboardClipShortcutReconciler()
@@ -75,17 +75,18 @@ final class ClipboardClipShortcutService: ObservableObject, ClipboardClipShortcu
     private lazy var driver = ClipboardClipShortcutReconcileDriver(
         isMainThread: { Thread.isMainThread },
         schedule: { work in DispatchQueue.main.async(execute: work) },
-        reconcile: { [weak self] in self?.reconcileNow() ?? false })
+        reconcile: { [weak self] isFollowUp in self?.reconcileNow(confirmingRefusals: isFollowUp) ?? false })
 
     private func reconcile() {
         driver.request()
     }
 
     /// Returns whether any binding is still refused by the system.
-    private func reconcileNow() -> Bool {
+    private func reconcileNow(confirmingRefusals: Bool) -> Bool {
         reconciler.reconcile(entries: entries, isActive: isFeatureOn && !isSuspended,
                              catalog: .live, registrar: self)
-        if conflicts != reconciler.conflicted { conflicts = reconciler.conflicted }
+        let warnings = reconciler.warnings(confirmingRefusals: confirmingRefusals, shown: conflicts)
+        if conflicts != warnings { conflicts = warnings }
         return !reconciler.refused.isEmpty
     }
 

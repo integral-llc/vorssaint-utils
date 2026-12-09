@@ -14,13 +14,14 @@ import Foundation
 final class ClipboardClipShortcutReconcileDriver {
     private let isMainThread: () -> Bool
     private let schedule: (@escaping () -> Void) -> Void
-    /// Runs one reconcile and says whether any binding is still refused.
-    private let reconcile: () -> Bool
+    /// Runs one reconcile and says whether any binding is still refused. The
+    /// flag is true for the follow-up, whose refusals are the lasting ones.
+    private let reconcile: (_ isFollowUp: Bool) -> Bool
     private var followUpPending = false
 
     init(isMainThread: @escaping () -> Bool,
          schedule: @escaping (@escaping () -> Void) -> Void,
-         reconcile: @escaping () -> Bool) {
+         reconcile: @escaping (_ isFollowUp: Bool) -> Bool) {
         self.isMainThread = isMainThread
         self.schedule = schedule
         self.reconcile = reconcile
@@ -35,7 +36,7 @@ final class ClipboardClipShortcutReconcileDriver {
     }
 
     private func run(allowsFollowUp: Bool) {
-        let stillRefused = reconcile()
+        let stillRefused = reconcile(!allowsFollowUp)
         guard stillRefused, allowsFollowUp, !followUpPending else { return }
         followUpPending = true
         schedule { [weak self] in

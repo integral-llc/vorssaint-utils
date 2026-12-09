@@ -110,6 +110,22 @@ struct ClipboardClipShortcutReconciler {
     /// the warning and picks another; the Settings feature always wins.
     private(set) var conflicted: [UUID: ClipboardClipShortcuts.Rejection] = [:]
 
+    /// What the recorder row warns about: Vorssaint clashes, and saved
+    /// combinations the system refused (another app holds them), which stay
+    /// saved and are tried again. A refusal is first shown once
+    /// `confirmingRefusals` says it lasted past the driver's follow-up, so a
+    /// key handed between a feature and a clip never flashes a warning; one
+    /// already in `shown` stays while the refusal does.
+    func warnings(confirmingRefusals: Bool,
+                  shown: [UUID: ClipboardClipShortcuts.Rejection]) -> [UUID: ClipboardClipShortcuts.Rejection] {
+        var result = conflicted
+        for binding in refused where result[binding.clipID] == nil
+            && (confirmingRefusals || shown[binding.clipID] == .refused) {
+            result[binding.clipID] = .refused
+        }
+        return result
+    }
+
     /// - Parameter isActive: false releases everything, for a switched-off
     ///   history, while the clips keep their shortcuts on disk.
     mutating func reconcile(entries: [ClipboardHistoryEntry], isActive: Bool,

@@ -244,6 +244,8 @@ enum ClipboardClipShortcutsTests {
         var reconciler = ClipboardClipShortcutReconciler()
         var queue: [() -> Void] = []
         var reconcileCount = 0
+        /// What the recorder row would show, kept the way the service keeps it.
+        var warnings: [UUID: Shortcuts.Rejection] = [:]
         private var featureHolds: Set<GlobalShortcut> = []
         private var clipHolds: Set<GlobalShortcut> = []
         private var systemRefuses: Set<GlobalShortcut> = []
@@ -255,9 +257,10 @@ enum ClipboardClipShortcutsTests {
             driver = ClipboardClipShortcutReconcileDriver(
                 isMainThread: { true },
                 schedule: { [weak self] work in self?.queue.append(work) },
-                reconcile: { [unowned self] in
+                reconcile: { [unowned self] isFollowUp in
                     reconcileCount += 1
                     reconciler.reconcile(entries: [entry], isActive: true, catalog: catalog, registrar: self)
+                    warnings = reconciler.warnings(confirmingRefusals: isFollowUp, shown: warnings)
                     return !reconciler.refused.isEmpty
                 })
             driver?.request()
@@ -287,6 +290,7 @@ enum ClipboardClipShortcutsTests {
         }
 
         func refuseForGood(_ shortcut: GlobalShortcut) { systemRefuses.insert(shortcut) }
+        func systemReleases(_ shortcut: GlobalShortcut) { systemRefuses.remove(shortcut) }
 
 
         func featureRegister(_ shortcut: GlobalShortcut) {
@@ -325,10 +329,12 @@ enum ClipboardClipShortcutsTests {
         giveBack.featureRelease(first)
         suite.expect(giveBack.reconciler.refused.count == 1 && giveBack.queue.count == 1,
                      "a clip refused while the feature still holds the key schedules one follow-up")
+        suite.expect(giveBack.warnings.isEmpty, "a refusal awaiting its follow-up shows no warning yet")
         giveBack.nextTurn()
         suite.expect(giveBack.events == ["feature release", "clip register"]
                         && giveBack.reconciler.registered.count == 1 && giveBack.reconciler.refused.isEmpty,
                      "the follow-up registers the clip once the feature has released the key")
+        suite.expect(giveBack.warnings.isEmpty, "a key handed back between features never warned")
 
         let stuck = HandoffWorld(clip: held)
         stuck.preferenceWrite { stuck.catalog = windowLayoutCatalog(holding: first) }
@@ -343,6 +349,31 @@ enum ClipboardClipShortcutsTests {
                      "a key the system refuses for good is retried once and then left alone")
         stuck.preferenceWrite {}
         suite.expect(stuck.queue.count == 1, "a later change starts a new single retry, not a loop")
+        warnings(suite)
+    }
+
+    /// A saved combination another app holds, as at launch: the recorder
+    /// must say so, and stop once the clip gets its key.
+    private static func warnings(_ suite: TestSuite) {
+        let held = clip("held", shortcut: first)
+        let world = HandoffWorld(clip: held)
+        world.preferenceWrite { world.catalog = windowLayoutCatalog(holding: first) }
+        world.refuseForGood(first)
+        world.catalog = openCatalog
+        world.preferenceWrite {}
+        world.nextTurn()
+        suite.expect(world.warnings == [held.id: .refused] && world.reconciler.registered.isEmpty,
+                     "a saved combination another app holds is reported to the recorder after the retry")
+        world.preferenceWrite {}
+        suite.expect(world.warnings == [held.id: .refused],
+                     "the warning stays through later reconciles while the key is still refused")
+        world.systemReleases(first)
+        world.preferenceWrite {}
+        suite.expect(world.warnings.isEmpty && world.reconciler.registered.count == 1,
+                     "the warning clears once the clip's key registers")
+        world.preferenceWrite { world.catalog = windowLayoutCatalog(holding: first) }
+        suite.expect(world.warnings == [held.id: .vorssaintTitle("Left half")],
+                     "a Vorssaint clash still reports its own reason")
     }
 
     private static func storage(_ suite: TestSuite) {

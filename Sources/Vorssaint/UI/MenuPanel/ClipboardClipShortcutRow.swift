@@ -63,7 +63,8 @@ struct ClipboardClipShortcutRow: View {
     }
 
     /// The saved combination was taken by a Vorssaint shortcut after the clip
-    /// got it; the clip is not registered until the user picks another.
+    /// got it, or another app holds it; the clip is not registered until the
+    /// user picks another or the other app lets go.
     private var savedConflictText: String? {
         service.conflicts[entry.id].flatMap(message)
     }
