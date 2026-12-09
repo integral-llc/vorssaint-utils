@@ -25,6 +25,10 @@ struct ClipboardLibrarySidebar: View {
                     row(.category(category), title: text.categoryName(category),
                         count: counts.categories[category] ?? 0) { symbol(Self.symbolName(category)) }
                 }
+                if counts.shortcuts > 0 {
+                    row(.shortcuts, title: FeatureStrings.clipboardClipShortcuts(l10n.language).sidebarRow,
+                        count: counts.shortcuts) { symbol("keyboard") }
+                }
                 header(tagText.tags) { newTagButton }
                 ForEach(store.tags) { tag in
                     row(.tag(tag.id), title: tag.name, count: counts.tags[tag.id] ?? 0) {

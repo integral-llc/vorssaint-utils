@@ -137,6 +137,7 @@ final class ClipboardHistoryService: ObservableObject {
         libraryChoicesObservation = observeLibraryChoices()
         imageTextObservation = observeEntriesForImageText()
         pasteQueue.recordSelectionOrder()
+        ClipboardClipShortcutService.shared.bind(to: $entries)
     }
 
     func syncWithPreferences() {
@@ -145,10 +146,12 @@ final class ClipboardHistoryService: ObservableObject {
             start()
             syncHotkey()
             pasteQueue.syncHotkey()
+            ClipboardClipShortcutService.shared.setFeatureOn(true)
         } else {
             stop()
             unregisterHotkey()
             pasteQueue.end(.historyOff)
+            ClipboardClipShortcutService.shared.setFeatureOn(false)
         }
     }
 

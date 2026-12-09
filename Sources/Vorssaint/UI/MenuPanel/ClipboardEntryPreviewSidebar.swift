@@ -37,6 +37,10 @@ struct ClipboardEntryPreviewSidebar: View {
                     contentScrollView(entry)
                 }
                 Divider()
+                if entry.isPinned, editingEntryID != entry.id {
+                    ClipboardClipShortcutRow(entry: entry)
+                    Divider()
+                }
                 sidebarFooter(entry)
             } else {
                 emptyState

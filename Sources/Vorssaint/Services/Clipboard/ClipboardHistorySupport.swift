@@ -210,7 +210,10 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
             if storedFirstCopiedAt == nil, copiedAt != oldValue { storedFirstCopiedAt = oldValue }
         }
     }
-    var pinnedAt: Date?
+    var pinnedAt: Date? {
+        // A shortcut belongs to a pinned clip: whatever unpins it releases it.
+        didSet { if pinnedAt == nil { storedClipShortcut = nil } }
+    }
     let kind: ClipboardHistoryEntryKind
     /// Absolute paths for `.files` entries, in the order they were copied.
     let filePaths: [String]
@@ -254,6 +257,15 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     /// Where a clip came from when that is not a copy, such as Vorssaint's
     /// own screenshot tool.
     var origin: ClipboardClipOrigin?
+    /// The global key combination that pastes this clip. Only a pinned clip
+    /// holds one; asking an unpinned clip, or giving it one, reads as none.
+    /// Stored as the text shortcut preferences use, so an older version reading
+    /// this file skips the key.
+    var clipShortcut: GlobalShortcut? {
+        get { isPinned ? storedClipShortcut.flatMap { GlobalShortcut(storageValue: $0) } : nil }
+        set { storedClipShortcut = isPinned ? newValue?.storageValue : nil }
+    }
+    private var storedClipShortcut: String?
 
     /// This clip as plain text: what the ⌥ variants of paste put down.
     var withoutFormatting: Self {
@@ -465,6 +477,7 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         case storedUseCount = "useCount"
         case richTextFile = "richText"
         case imageText, origin
+        case storedClipShortcut = "shortcut"
     }
 
     init(from decoder: Decoder) throws {
@@ -498,6 +511,11 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         richTextFile = kind == .text ? (try? container.decodeIfPresent(String.self, forKey: .richTextFile)) ?? nil : nil
         imageText = (try? container.decodeIfPresent(ClipboardImageText.self, forKey: .imageText)) ?? nil
         origin = (try? container.decodeIfPresent(ClipboardClipOrigin.self, forKey: .origin)) ?? nil
+        // Read back through the shortcut parser so a damaged value reads as
+        // absent, and dropped from an unpinned clip, which cannot hold one.
+        storedClipShortcut = pinnedAt == nil ? nil
+            : ((try? container.decodeIfPresent(String.self, forKey: .storedClipShortcut)) ?? nil)
+                .flatMap { GlobalShortcut(storageValue: $0)?.storageValue }
     }
 }
 

@@ -28,6 +28,7 @@ enum ShortcutCapture {
         HotkeyManager.shared.setEnabled(false)
         ShelfService.shared.suspendShortcut()
         ClipboardHistoryService.shared.suspendShortcut()
+        ClipboardClipShortcutService.shared.suspend()
         SoundOutputSwitcher.shared.suspendShortcut()
         WindowLayoutService.shared.suspendShortcuts()
         QuickToolHotkey.unregisterAll()
@@ -41,5 +42,10 @@ enum ShortcutCapture {
         isCapturing = false
         AppSwitcher.shared.setCapturingShortcut(false)
         FeatureRuntime.shared.sync(GlobalShortcutRole.featuresToSilenceWhileRecording)
+        // Clips come back here, but the recorder has not saved its combination
+        // yet (it writes the preference after this). The clip service therefore
+        // also reconciles synchronously on the preference write, which releases
+        // a clip's key before the feature registers it.
+        ClipboardClipShortcutService.shared.resume()
     }
 }

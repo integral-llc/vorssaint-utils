@@ -95,6 +95,8 @@ final class ClipboardQuickLibrary: ObservableObject {
             filter = .all
         case .app(let bundleID) where !counts.apps.contains(where: { $0.bundleID == bundleID }):
             filter = .all
+        case .shortcuts where counts.shortcuts == 0:
+            filter = .all
         default:
             break
         }

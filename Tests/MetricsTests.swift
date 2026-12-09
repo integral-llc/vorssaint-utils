@@ -34,6 +34,7 @@ struct MetricsTests {
                 ClipboardRichTextTests.run(suite)
                 ClipboardImageTextTests.run(suite)
                 ClipboardPasteQueueTests.run(suite)
+                ClipboardClipShortcutsTests.run(suite)
                 PastePlainTests.run(suite)
                 ThumbnailCacheTests.run(suite)
             }),

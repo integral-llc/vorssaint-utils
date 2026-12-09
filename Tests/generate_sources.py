@@ -86,6 +86,8 @@ def main():
           + declaration("Sources/Vorssaint/Services/QuickTools/QuickToolHotkey.swift", "final class QuickToolHotkey {")
           + declaration("Sources/Vorssaint/Services/SystemShortcutTakeover.swift", "enum SystemShortcutTakeover {")
           + declaration("Sources/Vorssaint/Services/ShortcutCapture.swift", "enum ShortcutCapture {")
+          + "final class ClipboardClipShortcutService {\nstatic let shared = ClipboardClipShortcutService()\n"
+          + "func suspend() {}\nfunc resume() {}\n}\n"
           + declaration(shortcut_row, "final class RecorderButton:")
           + "final class Library: LibraryState {\nstatic let shared = Library()\n"
           + shortcut_preferences(declaration("Sources/Vorssaint/Services/Snippets/SnippetLibraryService.swift",

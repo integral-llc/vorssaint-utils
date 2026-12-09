@@ -36,11 +36,14 @@ enum ClipboardLibraryFilter: Hashable {
     case tag(UUID)
     /// Clips copied from one app, by bundle identifier.
     case app(String)
+    /// Clips with a global shortcut.
+    case shortcuts
 
     func includes(_ entry: ClipboardHistoryEntry) -> Bool {
         switch self {
         case .all: return true
         case .pinned: return entry.isPinned
+        case .shortcuts: return entry.clipShortcut != nil
         case .category(let category): return ClipboardLibraryCategory(entry) == category
         case .tag(let id): return entry.tagIDs.contains(id)
         case .app(let bundleID): return entry.sourceBundleID == bundleID
@@ -139,6 +142,8 @@ struct ClipboardLibraryCounts: Equatable {
 
     let total: Int
     let pinned: Int
+    /// Clips with a global shortcut.
+    let shortcuts: Int
     let categories: [ClipboardLibraryCategory: Int]
     let tags: [UUID: Int]
     /// Most clips first; apps with the same count in bundle id order.
@@ -149,7 +154,9 @@ struct ClipboardLibraryCounts: Equatable {
         var tags: [UUID: Int] = [:]
         var apps: [String: Int] = [:]
         var pinned = 0
+        var shortcuts = 0
         for entry in entries {
+            if entry.clipShortcut != nil { shortcuts += 1 }
             categories[ClipboardLibraryCategory(entry), default: 0] += 1
             for id in Set(entry.tagIDs) { tags[id, default: 0] += 1 }
             if let bundleID = entry.sourceBundleID { apps[bundleID, default: 0] += 1 }
@@ -157,6 +164,7 @@ struct ClipboardLibraryCounts: Equatable {
         }
         self.total = entries.count
         self.pinned = pinned
+        self.shortcuts = shortcuts
         self.categories = categories
         self.tags = tags
         self.apps = apps.map { AppCount(bundleID: $0.key, count: $0.value) }
