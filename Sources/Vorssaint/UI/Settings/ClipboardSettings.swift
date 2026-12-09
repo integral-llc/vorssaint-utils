@@ -70,6 +70,7 @@ struct ClipboardSettings: View {
                     Text(text.includeImagesFilesCaption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                    ClipboardCaptureSettingsRows(historyEnabled: enabled, includesImagesFiles: includeImagesFiles)
                     Toggle(text.skipSensitive, isOn: $skipSensitive)
                         .disabled(!enabled)
                     Text(text.skipSensitiveCaption)

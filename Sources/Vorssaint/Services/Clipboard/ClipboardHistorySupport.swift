@@ -245,6 +245,22 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         set { storedUseCount = newValue > 0 ? newValue : nil }
     }
     private var storedUseCount: Int?
+    /// The sidecar in ClipboardRichText holding the formatting a text clip
+    /// was copied with. Editing the text drops it: the formatting belongs to
+    /// the old words.
+    var richTextFile: String?
+    /// What Vision read in a picture clip; nil until the index gets to it.
+    var imageText: ClipboardImageText?
+    /// Where a clip came from when that is not a copy, such as Vorssaint's
+    /// own screenshot tool.
+    var origin: ClipboardClipOrigin?
+
+    /// This clip as plain text: what the ⌥ variants of paste put down.
+    var withoutFormatting: Self {
+        var entry = self
+        entry.richTextFile = nil
+        return entry
+    }
     /// When this content first reached history: the copy date until that
     /// first moves. Saved only once the two differ, so an untouched clip
     /// saves exactly as an older version wrote it.
@@ -425,7 +441,7 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     /// and the note when there is one.
     func searchableText(imageLabel: String) -> String {
         let base = contentSearchText(imageLabel: imageLabel)
-        return [title, note, base].compactMap { $0 }.joined(separator: " ")
+        return [title, note, base, imageText?.searchText].compactMap { $0 }.joined(separator: " ")
     }
 
     /// The searchable text without the note, for places that show it as a title.
@@ -447,6 +463,8 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         case storedFirstCopiedAt = "firstCopiedAt"
         case storedTagIDs = "tagIDs"
         case storedUseCount = "useCount"
+        case richTextFile = "richText"
+        case imageText, origin
     }
 
     init(from decoder: Decoder) throws {
@@ -477,6 +495,9 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
             .flatMap { $0 > 0 ? $0 : nil }
         storedFirstCopiedAt = ((try? container.decodeIfPresent(Date.self, forKey: .storedFirstCopiedAt)) ?? nil)
             .flatMap { [copiedAt] in $0 == copiedAt ? nil : $0 }
+        richTextFile = kind == .text ? (try? container.decodeIfPresent(String.self, forKey: .richTextFile)) ?? nil : nil
+        imageText = (try? container.decodeIfPresent(ClipboardImageText.self, forKey: .imageText)) ?? nil
+        origin = (try? container.decodeIfPresent(ClipboardClipOrigin.self, forKey: .origin)) ?? nil
     }
 }
 
@@ -629,6 +650,7 @@ enum ClipboardHistoryEditing {
             let paths = entry.filePaths.reduce(0) { $0 + $1.utf8.count + 3 }
             let optional = (entry.imageFile?.utf8.count ?? 0) + (entry.note?.utf8.count ?? 0)
                 + (entry.title?.utf8.count ?? 0) + entry.tagIDs.count * 40
+                + (entry.imageText.map { $0.text.utf8.count + ($0.code?.utf8.count ?? 0) * 2 } ?? 0)
             let source = entry.sourceBundleID?.utf8.count ?? 0
             let hash = entry.imageHash?.utf8.count ?? 0
             return total + 512 + entry.text.utf8.count + optional + paths + source + hash

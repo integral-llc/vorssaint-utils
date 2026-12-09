@@ -132,6 +132,7 @@ struct ClipboardLibrarySidebar: View {
     private static func symbolName(_ category: ClipboardLibraryCategory) -> String {
         switch category {
         case .text: return "text.alignleft"
+        case .richText: return "textformat"
         case .link: return "link"
         case .color: return "paintpalette"
         case .image: return "photo"

@@ -786,6 +786,7 @@ def main():
           + "".join(declaration(clipboard, prefix).replace("from pasteboard: NSPasteboard)",
                                                            "from pasteboard: AppKit.NSPasteboard)")
                     for prefix in ["    private static func copiedFilePaths(", "    private static func copiedPNGImage(",
+                                   "    static func storableImage(",
                                    "    private static func webURLString(", "    private static func isWebURL("])
           + declaration(clipboard, "    @Published private(set) var entries:")
           + "".join(declaration(clipboard, prefix).replace("private ", "", 1) for prefix in [
@@ -819,7 +820,7 @@ def main():
               "    func moveQuickSelection(", "    func removeSelectedQuickEntries(",
               "    func resetQuickSelection(", "    func clearQuickBatchSelection(",
               "    func selectQuickEntry(",
-              "    private var quickBatchEntries:", "    private func quickEntriesForPrimaryAction(",
+              "    private var quickBatchEntries:", "    func quickEntriesForPrimaryAction(",
               "    private func selectedQuickIndex(", "    private func promote(",
               "    private func promoteImage(", "    private func promoteFiles(",
               "    private func insertPromoted("])

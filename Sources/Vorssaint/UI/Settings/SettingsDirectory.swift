@@ -519,6 +519,12 @@ enum SettingsDirectory {
                                                                 .settingsDensity,
                                                              FeatureStrings.clipboardLibraryView(language)
                                                                 .settingsSort,
+                                                             FeatureStrings.clipboardCapture(language)
+                                                                .settingsKeepFormatting,
+                                                             FeatureStrings.clipboardCapture(language)
+                                                                .settingsReadImageText,
+                                                             FeatureStrings.clipboardCapture(language)
+                                                                .settingsAddScreenshots,
                                                              FeatureStrings.clipboard(language).skipSensitive,
                                                              FeatureStrings.clipboard(language).pasteImageAsFile,
                                                              FeatureStrings.clipboard(language).autoClearEnable,

@@ -880,6 +880,15 @@ private struct QuickEntryView: View, Equatable {
         .accessibilityLabel(help)
     }
 
+    private var richTextBadge: some View {
+        let name = FeatureStrings.clipboardLibraryView(language).richText
+        return Image(systemName: "textformat")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(.tertiary)
+            .help(name)
+            .accessibilityLabel(name)
+    }
+
     private var cardKindTitle: String {
         ClipboardCardAppearance.kindTitle(for: entry, language: language)
     }
@@ -1191,6 +1200,7 @@ private struct QuickEntryView: View, Equatable {
             // A card shows these in its footer.
             VStack(alignment: .trailing, spacing: 3) {
                 HStack(spacing: 5) {
+                    if entry.richTextFile != nil { richTextBadge }
                     ClipboardTagDots(tagIDs: entry.tagIDs)
                     Text(entry.copiedAt, style: .time)
                         .font(.system(size: 9.5))
@@ -1214,6 +1224,11 @@ private struct QuickEntryView: View, Equatable {
     private func entryActions(_ entry: ClipboardHistoryEntry) -> some View {
         Button(l10n.s.menuPaste) {
             history.copyQuickEntry(entry)
+        }
+        if entry.richTextFile != nil {
+            Button(FeatureStrings.clipboardCapture(l10n.language).pasteAsPlainText) {
+                history.pasteQuickEntriesAsPlainText([entry])
+            }
         }
         Button(text.copy) {
             history.copyOnlyQuickEntry(entry)
@@ -1243,6 +1258,15 @@ private struct QuickEntryView: View, Equatable {
 
     private func activate(_ entry: ClipboardHistoryEntry) {
         let modifiers = NSEvent.modifierFlags.intersection([.command, .shift, .option, .control])
+        // ⌥-click pastes plain text, on a selected row the whole selection.
+        if modifiers == [.option] {
+            if isRow, history.isQuickBatchSelected(entry) {
+                history.pasteSelectedQuickEntriesAsPlainText()
+            } else {
+                history.pasteQuickEntriesAsPlainText([entry])
+            }
+            return
+        }
         if !isRow {
             history.activateQuickCard(entry, selectingOnly: !modifiers.isEmpty)
             return
@@ -1477,8 +1501,12 @@ enum ClipboardCardAppearance {
         if entry.color != nil { return text.cardKindColor }
         if entry.linkURL != nil { return text.cardKindLink }
         switch entry.kind {
-        case .text: return text.cardKindText
-        case .image: return text.imageEntryLabel
+        case .text:
+            return entry.richTextFile == nil ? text.cardKindText
+                : FeatureStrings.clipboardLibraryView(language).richText
+        case .image:
+            return entry.origin == .screenshot ? FeatureStrings.clipboardCapture(language).screenshot
+                : text.imageEntryLabel
         case .files:
             return entry.filePaths.count == 1 ? text.cardKindFile
                 : String(format: text.fileCountFormat, entry.filePaths.count)

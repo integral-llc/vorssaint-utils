@@ -19,6 +19,8 @@ struct ClipboardEntryPreviewSidebar: View {
     @State private var prettyJSON: (entry: ClipboardHistoryEntry, text: String)?
     @FocusState private var editorFocused: Bool
     @State private var recognizingEntryID: UUID?
+    /// A formatted clip's preview shows its plain text instead.
+    @State private var showsPlainText = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -27,6 +29,8 @@ struct ClipboardEntryPreviewSidebar: View {
             if let entry {
                 if editingEntryID == entry.id {
                     textEditor(entry)
+                } else if entry.kind == .text, entry.richTextFile != nil, !showsPlainText {
+                    ClipboardRichTextPreview(entry: entry)
                 } else if entry.kind == .text {
                     textPreview(entry)
                 } else {
@@ -42,6 +46,7 @@ struct ClipboardEntryPreviewSidebar: View {
             if editingEntryID != nil, editingEntryID != newID {
                 cancelEditing()
             }
+            showsPlainText = false
         }
         .onDisappear { cancelEditing() }
         .task(id: entry) {
@@ -308,6 +313,12 @@ struct ClipboardEntryPreviewSidebar: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(!ClipboardHistoryEditing.canSave(original: entry.text, draft: draft))
             } else {
+                if entry.richTextFile != nil {
+                    let capture = FeatureStrings.clipboardCapture(l10n.language)
+                    Button(showsPlainText ? capture.showFormatted : capture.showPlainText) {
+                        showsPlainText.toggle()
+                    }
+                }
                 if entry.kind == .text {
                     Button(text.edit) {
                         beginEditing(entry)
@@ -316,6 +327,12 @@ struct ClipboardEntryPreviewSidebar: View {
                     Button(text.edit) {
                         ClipboardHistoryService.shared.editImage(entry)
                     }
+                }
+                if let link = entry.imageText?.linkURL {
+                    Button(FeatureStrings.clipboardCapture(l10n.language).openLink) {
+                        NSWorkspace.shared.open(link)
+                    }
+                    .help(link.absoluteString)
                 }
                 if AppFeature.screenOCR.isAvailable, let url = imageURL(entry) {
                     Button(FeatureStrings.screenshot(l10n.language).copyTextButton) {
@@ -344,28 +361,23 @@ struct ClipboardEntryPreviewSidebar: View {
         return URL(fileURLWithPath: entry.filePaths[0])
     }
 
-    /// Screen OCR's recognition and answer, on a picture already in the
-    /// history. It runs only when asked and its text is never stored with
-    /// the entry; the copy itself lands in the history like any other.
+    /// Screen OCR's answer on a picture already in the history: the text the
+    /// image index stored when it has the whole of it, otherwise a fresh read.
+    /// The copy itself lands in the history like any other.
     private func copyText(in url: URL, of entry: ClipboardHistoryEntry) {
-        recognizingEntryID = entry.id
-        let languages = MediaSupport.recognitionLanguages(for: l10n.language.rawValue)
         let removeLineBreaks = UserDefaults.standard.bool(forKey: DefaultsKey.screenOCRRemoveLineBreaks)
         let pasteboardChangeCount = NSPasteboard.general.changeCount
+        if let stored = entry.imageText?.copyText(removingLineBreaks: removeLineBreaks) {
+            recognizingEntryID = entry.id
+            finishCopyText(stored.isEmpty ? .empty : .text(stored), entryID: entry.id,
+                           pasteboardChangeCount: pasteboardChangeCount)
+            return
+        }
+        recognizingEntryID = entry.id
+        let languages = MediaSupport.recognitionLanguages(for: l10n.language.rawValue)
         Task { @MainActor in
             let outcome = await Task.detached(priority: .userInitiated) { () -> ScreenTextService.Outcome in
-                // Full size, as Screen OCR reads its capture, so small text
-                // survives; only a picture past the area bound is scaled down.
-                guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-                      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-                      let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
-                      let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue
-                else { return .empty }
-                let maxPixelSize = ClipboardImageRecognition.decodeMaxPixelSize(width: width, height: height)
-                let options = [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                               kCGImageSourceCreateThumbnailWithTransform: true,
-                               kCGImageSourceThumbnailMaxPixelSize: maxPixelSize] as CFDictionary
-                guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return .empty }
+                guard let image = ClipboardImageRecognition.decodedImage(at: url) else { return .empty }
                 return ScreenTextService.outcome(for: image, detectQRCodes: false,
                                                  removeLineBreaks: removeLineBreaks,
                                                  fallbackLanguages: languages)

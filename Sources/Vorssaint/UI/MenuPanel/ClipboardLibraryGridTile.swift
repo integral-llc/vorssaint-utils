@@ -103,9 +103,15 @@ struct ClipboardLibraryGridTile: View {
 
     private var kindLabel: String {
         switch entry.kind {
-        case .image: return text.imageEntryLabel
+        case .image:
+            return entry.origin == .screenshot
+                ? FeatureStrings.clipboardCapture(L10n.shared.language).screenshot : text.imageEntryLabel
         case .files: return entry.filePaths.count == 1 ? (entry.fileNames.first ?? entry.preview) : entry.preview
-        case .text: return entry.color != nil ? entry.preview : (entry.linkURL?.host ?? entry.note ?? "")
+        case .text:
+            if entry.color != nil { return entry.preview }
+            let formatted = entry.richTextFile == nil ? ""
+                : FeatureStrings.clipboardLibraryView(L10n.shared.language).richText
+            return entry.linkURL?.host ?? entry.note ?? formatted
         }
     }
 }

@@ -23,6 +23,9 @@ enum ClipboardHistoryWrite {
     case image(png: Data, tiff: Data?)
     case files([NSURL])
     case rich(NSAttributedString, plain: String)
+    /// One clip copied with formatting. The plain string is the part that
+    /// must land; the formats ride along for apps that take them.
+    case formatted(plain: String, rtf: Data?, html: Data?)
 
     /// Expiry stops subsequent writes. Once cleared, always read the final
     /// change count so history can exclude our mutation, even after timeout.
@@ -48,6 +51,14 @@ enum ClipboardHistoryWrite {
                 succeeded = pasteboard.writeObjects([rich])
                 if succeeded, !plain.isEmpty, !isExpired() {
                     _ = pasteboard.setString(plain, forType: .string)
+                }
+            case let .formatted(plain, rtf, html):
+                succeeded = pasteboard.setString(plain, forType: .string)
+                if succeeded, let rtf, !isExpired() {
+                    _ = pasteboard.setData(rtf, forType: .rtf)
+                }
+                if succeeded, let html, !isExpired() {
+                    _ = pasteboard.setData(html, forType: .html)
                 }
             }
         }

@@ -6,7 +6,7 @@ import Foundation
 /// What a clip is, for the library's type filter. Every clip is exactly one,
 /// so the type counts add up to the whole history.
 enum ClipboardLibraryCategory: String, CaseIterable {
-    case text, link, color, image, file
+    case text, richText, link, color, image, file
 
     init(_ entry: ClipboardHistoryEntry) {
         switch entry.kind {
@@ -16,7 +16,7 @@ enum ClipboardLibraryCategory: String, CaseIterable {
             } else if entry.linkURL != nil {
                 self = .link
             } else {
-                self = .text
+                self = entry.richTextFile == nil ? .text : .richText
             }
         case .image:
             self = .image

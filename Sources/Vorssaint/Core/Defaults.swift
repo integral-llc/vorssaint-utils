@@ -615,6 +615,9 @@ enum DefaultsKey {
     // A separate opt-in from the old, enabled-by-default text heuristic.
     static let clipboardHistoryFilterSensitiveText = "clipboardHistoryFilterSensitiveText"
     static let clipboardHistoryIncludeImagesFiles = "clipboardHistoryIncludeImagesFiles" // capture copied images and files too
+    static let clipboardHistoryKeepsFormatting = "clipboardHistoryKeepsFormatting" // keep a copy's RTF and HTML
+    static let clipboardHistoryReadsImageText = "clipboardHistoryReadsImageText" // index text and QR codes in images
+    static let clipboardHistoryAddsScreenshots = "clipboardHistoryAddsScreenshots" // Vorssaint screenshots saved to files
     static let clipboardHistoryIgnoredApps = "clipboardHistoryIgnoredApps" // apps whose copies are never saved
     static let clipboardHistoryQuickPreview = "clipboardHistoryQuickPreview"
     static let clipboardHistoryShowSourceAppIcons = "clipboardHistoryShowSourceAppIcons" // source app icons beside list entries
@@ -1923,6 +1926,9 @@ enum Defaults {
         DefaultsKey.clipboardHistoryRetentionDays: 0,
         DefaultsKey.clipboardHistoryFilterSensitiveText: false,
         DefaultsKey.clipboardHistoryIncludeImagesFiles: true,
+        DefaultsKey.clipboardHistoryKeepsFormatting: true,
+        DefaultsKey.clipboardHistoryReadsImageText: true,
+        DefaultsKey.clipboardHistoryAddsScreenshots: true,
         DefaultsKey.clipboardHistoryIgnoredApps: [String](),
         DefaultsKey.windowLayoutIgnoredApps: [String](),
         DefaultsKey.clipboardHistoryQuickPreview: false,

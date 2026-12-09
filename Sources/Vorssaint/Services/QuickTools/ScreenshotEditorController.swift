@@ -1815,6 +1815,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
         do {
             try file.data.write(to: url, options: .atomic)
             ScreenshotSupport.markAsScreenCapture(url)
+            ClipboardScreenshotCapture.saved(url)
             model.markExported()
             QuickToolHUD.show(icon: "camera.viewfinder",
                               message: String(format: strings.savedHUDFormat,
@@ -1839,6 +1840,7 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
             guard let self, response == .OK, let url = panel.url else { return }
             do {
                 try file.data.write(to: url, options: .atomic)
+                ClipboardScreenshotCapture.saved(url)
                 self.model.markExported()
                 self.window?.close()
             } catch {

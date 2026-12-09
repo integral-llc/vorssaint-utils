@@ -523,6 +523,7 @@ final class ScreenshotService: ObservableObject {
                     if let saved {
                         try? FileManager.default.trashItem(at: saved.url,
                                                            resultingItemURL: nil)
+                        ClipboardScreenshotCapture.trashed(saved.url)
                         if let consumed = saved.consumedNumber {
                             Self.rewindNumberSequence(toReuse: consumed)
                         }
@@ -939,6 +940,7 @@ final class ScreenshotService: ObservableObject {
         do {
             try data.write(to: url, options: .atomic)
             ScreenshotSupport.markAsScreenCapture(url)
+            ClipboardScreenshotCapture.saved(url)
             QuickToolHUD.show(icon: "camera.viewfinder",
                               message: String(format: strings.savedHUDFormat,
                                               url.deletingLastPathComponent().lastPathComponent))
@@ -974,6 +976,8 @@ final class ScreenshotService: ObservableObject {
 
         let copied = ScreenshotEditorController.copyFile(
             url, payload: ScreenshotEditorController.clipboardPayload(from: export, png: data))
+        // A copied capture reaches history through the pasteboard.
+        if !copied { ClipboardScreenshotCapture.saved(url) }
         let format = copied ? strings.savedAndCopiedHUDFormat : strings.savedHUDFormat
         QuickToolHUD.show(icon: "camera.viewfinder",
                           message: String(format: format,
