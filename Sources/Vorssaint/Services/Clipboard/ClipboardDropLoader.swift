@@ -65,7 +65,7 @@ enum ClipboardDropLoader {
             if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                 loadImage(provider, in: group)
             } else if provider.canLoadObject(ofClass: URL.self) {
-                loadLink(provider, in: group)
+                loadLink(provider, at: index, in: group)
             } else if provider.canLoadObject(ofClass: String.self) {
                 loadText(provider, in: group)
             }
@@ -93,11 +93,17 @@ enum ClipboardDropLoader {
 
         /// A link that is not a web link is kept as text, as a copy of it is:
         /// its own string when the provider has one, else the URL's.
-        private func loadLink(_ provider: NSItemProvider, in group: DispatchGroup) {
+        private func loadLink(_ provider: NSItemProvider, at index: Int, in group: DispatchGroup) {
             group.enter()
             _ = provider.loadObject(ofClass: URL.self) { [self] url, _ in
                 defer { group.leave() }
                 guard let url else { return }
+                // A file can come as a plain link; it is still one of the
+                // drop's files, in its place, as a copy reads it.
+                if url.isFileURL {
+                    lock.lock(); files[index] = url; lock.unlock()
+                    return
+                }
                 update { $0.webURLs.append(url) }
                 guard !ClipboardDragBridge.isWebURL(url) else { return }
                 if provider.canLoadObject(ofClass: String.self) {

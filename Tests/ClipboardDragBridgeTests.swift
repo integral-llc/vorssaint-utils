@@ -211,6 +211,16 @@ enum ClipboardDragBridgeTests {
         return provider
     }
 
+    /// An item offering `url` as a plain link alone, never as a file URL.
+    private static func linkProvider(_ url: URL) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.url.identifier, visibility: .all) { completion in
+            completion(Data(url.absoluteString.utf8), nil)
+            return nil
+        }
+        return provider
+    }
+
     private static func fileLoading(_ suite: TestSuite) {
         let urls = (0..<3).map { URL(fileURLWithPath: "/tmp/drop-\($0).txt") }
         // The first file finishes last and the last first.
@@ -226,6 +236,12 @@ enum ClipboardDragBridgeTests {
                      "a file that cannot be resolved is counted, not skipped")
         suite.expect(partial.dropped.flatMap { ClipboardDragBridge.content(from: $0, rules: rules()) } == nil,
                      "a drop that lost one of its files is refused rather than kept short")
+        let mixed = delivered([fileProvider(urls[0], delay: 0.03), linkProvider(urls[1]), fileProvider(urls[2], delay: 0)])
+        suite.expect(mixed.dropped?.fileURLs == urls && mixed.dropped?.webURLs == [],
+                     "a file offered only as a link stays one of the drop's files, in its place")
+        suite.expect(mixed.dropped.flatMap { ClipboardDragBridge.content(from: $0, rules: rules()) }
+                        == .files(urls.map(\.standardizedFileURL.path)),
+                     "so the clip holds every file dragged")
     }
 
     /// While the drag is over the target SwiftUI only answers conformance
