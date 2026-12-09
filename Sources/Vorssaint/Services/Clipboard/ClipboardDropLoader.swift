@@ -24,9 +24,11 @@ enum ClipboardDropLoader {
     private final class Collector {
         private let lock = NSLock()
         private var value: ClipboardDragBridge.Dropped
-        /// Keyed by the provider's place in the drop: the loads finish in any
-        /// order, and the clip keeps the order the files were dragged in.
+        /// Keyed by the item's place in the drop: the loads finish in any
+        /// order, and the clip keeps the order things were dragged in.
         private var files: [Int: URL] = [:]
+        private var links: [Int: URL] = [:]
+        private var texts: [Int: String] = [:]
 
         init(typeIdentifiers: [String]) {
             value = ClipboardDragBridge.Dropped(typeIdentifiers: typeIdentifiers)
@@ -36,6 +38,16 @@ enum ClipboardDropLoader {
             lock.lock(); defer { lock.unlock() }
             var result = value
             result.fileURLs = files.sorted { $0.key < $1.key }.map(\.value)
+            for index in Set(links.keys).union(texts.keys).sorted() where files[index] == nil {
+                guard let link = links[index] else {
+                    if let text = texts[index] { result.texts.append(text) }
+                    continue
+                }
+                result.webURLs.append(link)
+                // A link that is not a web link is kept as text, as a copy of
+                // it is: its item's own string when it has one, else the URL's.
+                if !ClipboardDragBridge.isWebURL(link) { result.texts.append(texts[index] ?? link.absoluteString) }
+            }
             return result
         }
 
@@ -67,7 +79,7 @@ enum ClipboardDropLoader {
             } else if provider.canLoadObject(ofClass: URL.self) {
                 loadLink(provider, at: index, in: group)
             } else if provider.canLoadObject(ofClass: String.self) {
-                loadText(provider, in: group)
+                loadText(provider, at: index, in: group)
             }
         }
 
@@ -83,35 +95,28 @@ enum ClipboardDropLoader {
             }
         }
 
-        private func loadText(_ provider: NSItemProvider, in group: DispatchGroup) {
+        private func loadText(_ provider: NSItemProvider, at index: Int, in group: DispatchGroup) {
             group.enter()
             _ = provider.loadObject(ofClass: String.self) { [self] text, _ in
                 defer { group.leave() }
-                if let text { update { $0.texts.append(text) } }
+                guard let text else { return }
+                lock.lock(); texts[index] = text; lock.unlock()
             }
         }
 
-        /// A link that is not a web link is kept as text, as a copy of it is:
-        /// its own string when the provider has one, else the URL's.
+        /// The item's text is asked for beside its URL, not once the URL is
+        /// in: another app's drop can only be read while `performDrop` runs.
         private func loadLink(_ provider: NSItemProvider, at index: Int, in group: DispatchGroup) {
             group.enter()
             _ = provider.loadObject(ofClass: URL.self) { [self] url, _ in
                 defer { group.leave() }
                 guard let url else { return }
+                lock.lock(); defer { lock.unlock() }
                 // A file can come as a plain link; it is still one of the
                 // drop's files, in its place, as a copy reads it.
-                if url.isFileURL {
-                    lock.lock(); files[index] = url; lock.unlock()
-                    return
-                }
-                update { $0.webURLs.append(url) }
-                guard !ClipboardDragBridge.isWebURL(url) else { return }
-                if provider.canLoadObject(ofClass: String.self) {
-                    loadText(provider, in: group)
-                } else {
-                    update { $0.texts.append(url.absoluteString) }
-                }
+                if url.isFileURL { files[index] = url } else { links[index] = url }
             }
+            if provider.canLoadObject(ofClass: String.self) { loadText(provider, at: index, in: group) }
         }
 
         private func loadImage(_ provider: NSItemProvider, in group: DispatchGroup) {

@@ -170,6 +170,38 @@ enum ClipboardDragBridgeTests {
                      "an unmarked text drop loads and is delivered on the main queue")
         fileLoading(suite)
         cellLoading(suite)
+        linkLoading(suite)
+    }
+
+    /// A non-web link whose URL arrives late, beside its own text.
+    private static func slowLinkProvider(_ link: String, text: String, log: LoadLog) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.url.identifier, visibility: .all) { completion in
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) {
+                log.record("url")
+                completion(Data(link.utf8), nil)
+            }
+            return nil
+        }
+        provider.registerDataRepresentation(forTypeIdentifier: UTType.utf8PlainText.identifier,
+                                            visibility: .all) { completion in
+            log.record("text")
+            completion(Data(text.utf8), nil)
+            return nil
+        }
+        return provider
+    }
+
+    private static func linkLoading(_ suite: TestSuite) {
+        let log = LoadLog()
+        let dropped = delivered([slowLinkProvider("ftp://host/x", text: "the label", log: log)]).dropped
+        suite.expect(log.types == ["text", "url"],
+                     "a link's text is asked for beside its URL, while the drop can still be read")
+        suite.expect(dropped?.texts == ["the label"] && dropped?.webURLs == [URL(string: "ftp://host/x")!],
+                     "a non-web link keeps the text its app gave")
+        let web = delivered([slowLinkProvider("https://example.com/a", text: "Example", log: LoadLog())]).dropped
+        suite.expect(web?.texts == [] && web?.webURLs == [URL(string: "https://example.com/a")!],
+                     "a web link is kept as its URL, its title text set aside")
     }
 
     /// A spreadsheet drag: tabular text and plain text beside a PNG preview.
