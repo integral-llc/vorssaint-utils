@@ -15,6 +15,9 @@ struct ClipboardLibraryGridTile: View {
     let isBatchSelected: Bool
     let isHovered: Bool
     let text: ClipboardFeatureStrings
+    // The entry view around the tile does not compare tags, so a rename only
+    // reaches the spoken label if the tile watches the store itself.
+    @ObservedObject private var store = ClipboardTagStore.shared
 
     private static let cornerRadius: CGFloat = 8
     private static let footerHeight: CGFloat = 22
@@ -31,6 +34,20 @@ struct ClipboardLibraryGridTile: View {
         .background(shape.fill(Color.primary.opacity(isHovered ? 0.08 : 0.045)))
         .clipShape(shape)
         .overlay(shape.strokeBorder(borderColor, lineWidth: isSelected || isBatchSelected ? 2 : 0))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        let names = entry.tagIDs.compactMap(store.list.tag).map(\.name)
+        let detail = entry.title ?? (entry.kind == .image || entry.kind == .files ? nil : entry.cardPreview)
+        return ClipboardLibraryAccessibility.tile(kind: kindLabel, detail: detail, pinned: entry.isPinned,
+                                                  tagNames: names, shortcut: shortcutLabel,
+                                                  language: L10n.shared.language)
+    }
+
+    private var shortcutLabel: String? {
+        shortcutIndex.map { "⌘\($0 + 1)" }
     }
 
     private var borderColor: Color {
@@ -90,8 +107,8 @@ struct ClipboardLibraryGridTile: View {
                 .truncationMode(.tail)
             Spacer(minLength: 2)
             ClipboardTagDots(tagIDs: entry.tagIDs, size: 5)
-            if let shortcutIndex {
-                Text("⌘\(shortcutIndex + 1)")
+            if let shortcutLabel {
+                Text(shortcutLabel)
                     .font(.system(size: 9.5, weight: .medium).monospacedDigit())
                     .foregroundStyle(.tertiary)
             }

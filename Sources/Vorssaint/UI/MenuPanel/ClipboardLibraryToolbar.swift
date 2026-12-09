@@ -49,8 +49,7 @@ struct ClipboardLibraryViewControls: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .help(text.sortBy)
-            .accessibilityLabel(text.sortBy)
-            .accessibilityValue(text.sortName(library.sort))
+            .accessibilityLabel(ClipboardLibraryAccessibility.sort(current: library.sort, language: l10n.language))
 
             Picker(text.density, selection: $library.density) {
                 ForEach(ClipboardLibraryDensity.allCases, id: \.self) { density in
@@ -63,6 +62,10 @@ struct ClipboardLibraryViewControls: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .fixedSize()
+            .accessibilityValue(ClipboardLibraryAccessibility.densityValue(current: library.density,
+                                                                           language: l10n.language))
+            .accessibilityHint(ClipboardLibraryAccessibility.densityHint(current: library.density,
+                                                                         language: l10n.language))
         }
         .controlSize(.small)
     }

@@ -53,6 +53,11 @@ private struct ClipboardDropTarget: ViewModifier {
                         .allowsHitTesting(false)
                 }
             }
+            // The overlay only exists during a drag, so VoiceOver gets the hint
+            // from the container; `.contain` leaves each row its own. Not an
+            // `if enabled` branch, which would rebuild the content on a toggle.
+            .accessibilityElement(children: .contain)
+            .accessibilityHint(enabled ? hint : "")
     }
 }
 

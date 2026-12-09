@@ -123,7 +123,8 @@ struct ClipboardLibrarySidebar: View {
                 .fill(isSelected ? Color.accentColor.opacity(0.18) : .clear))
         }
         .buttonStyle(.plain)
-        .accessibilityValue("\(count)")
+        .accessibilityLabel(ClipboardLibraryAccessibility.sidebarRow(name: title, count: count,
+                                                                     language: l10n.language))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

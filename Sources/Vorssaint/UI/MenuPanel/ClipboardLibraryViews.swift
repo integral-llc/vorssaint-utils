@@ -77,8 +77,8 @@ struct ClipboardTagDots: View {
             }
             .help(names)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(String(format: FeatureStrings.clipboardLibrary(l10n.language).tagsAccessibilityFormat,
-                                       names))
+            .accessibilityLabel(ClipboardLibraryAccessibility.tags(names: tags.map(\.name),
+                                                                   language: l10n.language) ?? names)
         }
     }
 }

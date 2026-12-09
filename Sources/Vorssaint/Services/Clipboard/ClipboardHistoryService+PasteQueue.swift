@@ -99,9 +99,11 @@ final class ClipboardPasteQueueService {
         switch reason {
         case .escape, .entriesGone:
             QuickToolHUD.show(icon: "xmark.circle", message: text.queueEnded)
+            announce(text.queueEnded)
         case .shortcutUnavailable:
             QuickToolHUD.show(icon: "exclamationmark.triangle", message: L10n.shared.s.shortcutUnavailable,
                               showsFullMessage: true)
+            announce(L10n.shared.s.shortcutUnavailable)
         case .finished, .replaced, .frontAppIsVorssaint, .screenLocked, .historyOff:
             break
         }
@@ -151,7 +153,17 @@ final class ClipboardPasteQueueService {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Bundle.main.bundleIdentifier
     }
 
+    /// The island and the HUD are both silent to VoiceOver, so progress is
+    /// spoken as well. Main thread, like every caller here.
+    private func announce(_ message: String) {
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: message,
+                                        .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
     private func showCounter(position: Int, total: Int) {
+        announce(ClipboardLibraryAccessibility.queueProgress(position: position, total: total,
+                                                             language: L10n.shared.language))
         let text = FeatureStrings.clipboardPasteQueue(L10n.shared.language)
         let counter = text.counter(position: position, total: total)
         if NotchService.shared.showPasteQueueProgress(counter, queue: text.queueTitle) {
