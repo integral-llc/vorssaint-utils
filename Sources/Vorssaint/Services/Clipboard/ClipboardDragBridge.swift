@@ -90,7 +90,11 @@ enum ClipboardDragBridge {
 
     /// Everything the providers of one drop held, by kind.
     struct Dropped: Equatable {
+        /// In the order the files were dragged.
         var fileURLs: [URL] = []
+        /// Advertised files that could not be resolved. Any refuses the drop:
+        /// a clip short of a file the user dragged would pass for the whole set.
+        var unreadableFiles = 0
         var pngData: Data?
         var otherImageData: Data?
         var webURLs: [URL] = []
@@ -153,6 +157,7 @@ enum ClipboardDragBridge {
     static func content(from dropped: Dropped, rules: Rules) -> Content? {
         guard rules.historyEnabled,
               !dropped.typeIdentifiers.contains(where: refusingTypeIdentifiers.contains) else { return nil }
+        guard dropped.unreadableFiles == 0 else { return nil }
         if !dropped.fileURLs.isEmpty { return files(dropped.fileURLs, rules: rules) }
         if dropped.pngData != nil || dropped.otherImageData != nil {
             guard rules.keepsImagesFiles,

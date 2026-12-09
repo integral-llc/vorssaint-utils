@@ -167,6 +167,39 @@ enum ClipboardDragBridgeTests {
         suite.expect(plain.accepted && plain.dropped?.texts == ["hello"]
                      && plain.dropped?.typeIdentifiers == [UTType.utf8PlainText.identifier],
                      "an unmarked text drop loads and is delivered on the main queue")
+        fileLoading(suite)
+    }
+
+    /// A file item whose load finishes after `delay`, or fails when `url` is nil.
+    private static func fileProvider(_ url: URL?, delay: TimeInterval) -> NSItemProvider {
+        let provider = NSItemProvider()
+        provider.registerItem(forTypeIdentifier: UTType.fileURL.identifier) { completion, _, _ in
+            DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+                if let url {
+                    completion?(url as NSURL, nil)
+                } else {
+                    completion?(nil, CocoaError(.fileReadNoSuchFile))
+                }
+            }
+        }
+        return provider
+    }
+
+    private static func fileLoading(_ suite: TestSuite) {
+        let urls = (0..<3).map { URL(fileURLWithPath: "/tmp/drop-\($0).txt") }
+        // The first file finishes last and the last first.
+        let ordered = delivered(urls.enumerated().map { fileProvider($1, delay: 0.06 - Double($0) * 0.03) })
+        suite.expect(ordered.dropped?.fileURLs == urls && ordered.dropped?.unreadableFiles == 0,
+                     "dropped files keep the order they were dragged in, however their loads finish")
+        let again = delivered(urls.enumerated().map { fileProvider($1, delay: Double($0) * 0.03) })
+        suite.expect(again.dropped?.fileURLs == ordered.dropped?.fileURLs,
+                     "the same files dropped twice give the same list, so the second is a recopy")
+        let partial = delivered([fileProvider(urls[0], delay: 0), fileProvider(nil, delay: 0.01),
+                                 fileProvider(urls[2], delay: 0)])
+        suite.expect(partial.dropped?.unreadableFiles == 1 && partial.dropped?.fileURLs == [urls[0], urls[2]],
+                     "a file that cannot be resolved is counted, not skipped")
+        suite.expect(partial.dropped.flatMap { ClipboardDragBridge.content(from: $0, rules: rules()) } == nil,
+                     "a drop that lost one of its files is refused rather than kept short")
     }
 
     /// While the drag is over the target SwiftUI only answers conformance
@@ -253,6 +286,9 @@ enum ClipboardDragBridgeTests {
         suite.expect(both == .files([urls[0].standardizedFileURL.path]),
                      "a dropped file's name does not also become a text clip")
         suite.expect(ClipboardDragBridge.content(from: .init(), rules: rules()) == nil, "an empty drop adds nothing")
+        suite.expect(ClipboardDragBridge.content(from: .init(fileURLs: urls, unreadableFiles: 1), rules: rules()) == nil
+                     && ClipboardDragBridge.content(from: .init(unreadableFiles: 1, texts: ["a.txt"]), rules: rules()) == nil,
+                     "a drop missing a file adds nothing, not the rest and not its name as text")
         suite.expect(ClipboardDragBridge.content(from: .init(texts: ["  \n "]), rules: rules()) == nil,
                      "blank text adds nothing")
     }

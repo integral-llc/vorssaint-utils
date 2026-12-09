@@ -16,7 +16,7 @@ enum ClipboardDropLoader {
         guard !providers.isEmpty, ClipboardDragBridge.admitsDrop(types) else { return false }
         let collector = Collector(typeIdentifiers: types)
         let group = DispatchGroup()
-        for provider in providers { collector.load(provider, in: group) }
+        for (index, provider) in providers.enumerated() { collector.load(provider, at: index, in: group) }
         group.notify(queue: .main) { deliver(collector.dropped) }
         return true
     }
@@ -24,6 +24,9 @@ enum ClipboardDropLoader {
     private final class Collector {
         private let lock = NSLock()
         private var value: ClipboardDragBridge.Dropped
+        /// Keyed by the provider's place in the drop: the loads finish in any
+        /// order, and the clip keeps the order the files were dragged in.
+        private var files: [Int: URL] = [:]
 
         init(typeIdentifiers: [String]) {
             value = ClipboardDragBridge.Dropped(typeIdentifiers: typeIdentifiers)
@@ -31,7 +34,9 @@ enum ClipboardDropLoader {
 
         var dropped: ClipboardDragBridge.Dropped {
             lock.lock(); defer { lock.unlock() }
-            return value
+            var result = value
+            result.fileURLs = files.sorted { $0.key < $1.key }.map(\.value)
+            return result
         }
 
         private func update(_ change: (inout ClipboardDragBridge.Dropped) -> Void) {
@@ -39,12 +44,16 @@ enum ClipboardDropLoader {
             change(&value)
         }
 
-        func load(_ provider: NSItemProvider, in group: DispatchGroup) {
+        func load(_ provider: NSItemProvider, at index: Int, in group: DispatchGroup) {
             if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 group.enter()
                 provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier) { [self] item, _ in
                     defer { group.leave() }
-                    if let url = Self.fileURL(from: item) { update { $0.fileURLs.append(url) } }
+                    guard let url = Self.fileURL(from: item) else {
+                        update { $0.unreadableFiles += 1 }
+                        return
+                    }
+                    lock.lock(); files[index] = url; lock.unlock()
                 }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                 loadImage(provider, in: group)
