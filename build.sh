@@ -588,6 +588,7 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Clipboard/ClipboardClipShortcutReconcileDriver.swift
         Sources/Vorssaint/Core/ClipboardClipShortcutStrings.swift
         Sources/Vorssaint/Services/Clipboard/ClipboardDragBridge.swift
+        Sources/Vorssaint/Services/Clipboard/ClipboardDropLoader.swift
         Sources/Vorssaint/Core/ClipboardDragStrings.swift
         Sources/Vorssaint/Core/ClipboardAccessibilityStrings.swift
         Sources/Vorssaint/Services/Clipboard/ClipboardLibraryAccessibility.swift

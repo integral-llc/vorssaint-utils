@@ -96,14 +96,20 @@ enum ClipboardDragBridge {
         var webURLs: [URL] = []
         var texts: [String] = []
         /// Every type the providers registered, so a drop can be refused for
-        /// the concealed mark exactly as a copy is.
+        /// the concealed and transient marks exactly as a copy is.
         var typeIdentifiers: [String] = []
     }
 
+    /// Marks that refuse a drop before any of it is read: history's own clips,
+    /// and what the source app marked secret, throwaway or made up, which a
+    /// copy is never kept for either.
+    static let refusingTypeIdentifiers: [String] =
+        [internalMarkerType, ClipboardHistorySensitiveText.concealedPasteboardType]
+            + ClipboardHistorySensitiveText.transientPasteboardTypes.sorted()
+
     /// Whether a drag carrying `typeIdentifiers` may land on a history surface.
-    /// Its own clips never do.
     static func admitsDrop(_ typeIdentifiers: [String]) -> Bool {
-        guard !typeIdentifiers.contains(internalMarkerType) else { return false }
+        guard !typeIdentifiers.contains(where: refusingTypeIdentifiers.contains) else { return false }
         let types = typeIdentifiers.compactMap { UTType($0) }
         return types.contains { type in dropTypes.contains { type.conforms(to: $0) } }
     }
@@ -113,7 +119,7 @@ enum ClipboardDragBridge {
     /// ask whether any item conforms; `performDrop` then checks the
     /// identifiers themselves before anything loads.
     static func admitsDrop(hasItemsConforming: ([UTType]) -> Bool) -> Bool {
-        !hasItemsConforming([UTType(importedAs: internalMarkerType)]) && hasItemsConforming(dropTypes)
+        !hasItemsConforming(refusingTypeIdentifiers.map { UTType(importedAs: $0) }) && hasItemsConforming(dropTypes)
     }
 
     static let dropTypes: [UTType] = [.fileURL, .image, .url, .plainText]
@@ -146,7 +152,7 @@ enum ClipboardDragBridge {
     /// name must not become a text clip).
     static func content(from dropped: Dropped, rules: Rules) -> Content? {
         guard rules.historyEnabled,
-              !ClipboardHistorySensitiveText.isConcealed(dropped.typeIdentifiers) else { return nil }
+              !dropped.typeIdentifiers.contains(where: refusingTypeIdentifiers.contains) else { return nil }
         if !dropped.fileURLs.isEmpty { return files(dropped.fileURLs, rules: rules) }
         if dropped.pngData != nil || dropped.otherImageData != nil {
             guard rules.keepsImagesFiles,
