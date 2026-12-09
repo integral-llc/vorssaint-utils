@@ -323,12 +323,16 @@ enum ClipboardLibraryTests {
         let recent = (0..<3).map { entry("recent \($0)", minutesAgo: Double($0)) }
         let crowded = recent + (0..<4).map { entry("archive \($0)", minutesAgo: 9_000, tags: [work]) }
         let limits = { ClipboardHistoryEditing.retainedEntries($0, recentLimit: 3, retentionDays: 0, now: now) }
-        suite.expect(ClipboardLibraryEditing.removedByDeleting(work, from: crowded, retained: limits) == 4,
-                     "the delete confirmation counts exactly the clips only the tag kept")
-        suite.expect(limits(ClipboardLibraryEditing.removingTag(work, from: crowded)) == recent,
+        var shown: [Int] = []
+        let crowdedDeletion = ClipboardLibraryEditing.tagDeletion(work, in: crowded, retained: limits) {
+            shown.append($0); return true
+        }
+        suite.expect(shown == [4], "the delete confirmation counts exactly the clips only the tag kept")
+        suite.expect(crowdedDeletion.map { limits($0(crowded)) } == recent,
                      "and those are the only clips that leave, never the newer recent ones")
-        suite.expect(ClipboardLibraryEditing.removedByDeleting(home, from: crowded, retained: limits) == 0,
-                     "an unused tag costs nothing to delete")
+        _ = ClipboardLibraryEditing.tagDeletion(home, in: crowded, retained: limits) { shown.append($0); return true }
+        suite.expect(shown.last == 0, "an unused tag costs nothing to delete")
+        expiredLastTag(suite)
 
         let renamed = ClipboardLibraryEditing.settingTitle("Name", on: old.id, in: history)
         suite.expect(renamed[2].title == "Name" && ClipboardLibraryEditing.changedIDs(from: history, to: renamed)
@@ -346,6 +350,46 @@ enum ClipboardLibraryTests {
                      "an edit that would lose a kept clip is refused")
         suite.expect(ClipboardLibraryEditing.keepsEdit([], edited: deleted, in: [deleted[0], deleted[1]]),
                      "a confirmed tag deletion may let the limits take clips it no longer keeps")
+    }
+
+    /// An expired clip whose only tag is deleted: cancelling keeps it
+    /// tagged, confirming removes exactly the clips the confirmation
+    /// counted, as a relaunch reads the saved file.
+    private static func expiredLastTag(_ suite: TestSuite) {
+        let doomed = UUID(), other = UUID()
+        let lastTag = entry("expired, only this tag", minutesAgo: 60 * 24 * 40, tags: [doomed])
+        let twoTags = entry("expired, another tag too", minutesAgo: 60 * 24 * 40, tags: [doomed, other])
+        let pinned = entry("expired, pinned", minutesAgo: 60 * 24 * 40, pinned: true, tags: [doomed])
+        let fresh = entry("fresh", minutesAgo: 1)
+        let history = [pinned, fresh, lastTag, twoTags]
+        let limits = { ClipboardHistoryEditing.retainedEntries($0, recentLimit: 50, retentionDays: 30, now: now) }
+
+        var asked: [Int] = []
+        let declined = ClipboardLibraryEditing.tagDeletion(doomed, in: history, retained: limits) {
+            asked.append($0); return false
+        }
+        suite.expect(asked == [1] && declined == nil,
+                     "cancelling a tag deletion, after being told one clip would go, yields no edit")
+        suite.expect(limits(history) == history && history[2].tagIDs == [doomed],
+                     "so the expired clip keeps its tag and stays")
+
+        var shown = -1
+        guard let confirmed = ClipboardLibraryEditing.tagDeletion(doomed, in: history, retained: limits,
+                                                                  confirm: { shown = $0; return true }) else {
+            suite.expect(false, "confirming a tag deletion yields its edit")
+            return
+        }
+        let landed = entry("copied while the confirmation was open")
+        let kept = limits(confirmed([landed] + history))
+        let relaunched = ClipboardHistoryEditing.encodedHistory(kept)
+            .flatMap { try? JSONDecoder().decode([ClipboardHistoryEntry].self, from: $0.data) } ?? []
+        let missing = Set(history.map(\.id)).subtracting(relaunched.map(\.id))
+        suite.expect(missing == [lastTag.id] && missing.count == shown,
+                     "confirming removes exactly the clips the confirmation counted, as a relaunch sees it")
+        suite.expect(relaunched.map(\.text) == ["copied while the confirmation was open", "expired, pinned", "fresh",
+                                                "expired, another tag too"]
+                     && relaunched.allSatisfy { !$0.tagIDs.contains(doomed) },
+                     "pinned and otherwise tagged clips and a copy made meanwhile stay, none with the tag")
     }
 
     private static func store(_ suite: TestSuite) {

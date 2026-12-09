@@ -81,18 +81,20 @@ enum ClipboardLibraryActions {
     /// item limit and retention period then remove, since only the tag kept them.
     static func deleteTag(_ tag: ClipboardTag, in window: @escaping () -> NSWindow?) {
         DispatchQueue.main.async {
-            let removed = ClipboardLibraryEditing.removedByDeleting(tag.id, from: history.entries,
-                                                                    retained: history.retainedUnderCurrentLimits)
-            let message = removed > 0
-                ? text.deleteTagMessage + " " + String(format: text.deleteTagRemovesFormat, removed)
-                : text.deleteTagMessage
-            guard NSAlert.confirmAboveIsland(String(format: text.deleteTagTitleFormat, tag.name),
-                                             message: message,
-                                             action: clipboardText.delete, destructive: true,
-                                             cancel: clipboardText.cancel, over: window())
-            else { return }
+            let deletion = ClipboardLibraryEditing.tagDeletion(
+                tag.id, in: history.entries, retained: history.retainedUnderCurrentLimits
+            ) { removed in
+                let message = removed > 0
+                    ? text.deleteTagMessage + " " + String(format: text.deleteTagRemovesFormat, removed)
+                    : text.deleteTagMessage
+                return NSAlert.confirmAboveIsland(String(format: text.deleteTagTitleFormat, tag.name),
+                                                  message: message,
+                                                  action: clipboardText.delete, destructive: true,
+                                                  cancel: clipboardText.cancel, over: window())
+            }
+            guard let deletion else { return }
             guard store.authority == .authoritative,
-                  history.applyLibraryEdit(keepingChanged: false, { ClipboardLibraryEditing.removingTag(tag.id, from: $0) })
+                  history.applyLibraryEdit(keepingChanged: false, deletion)
             else {
                 NSSound.beep()
                 return

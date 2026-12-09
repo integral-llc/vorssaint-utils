@@ -45,7 +45,7 @@ enum ClipboardLibraryEditing {
     /// Takes a deleted tag off every clip carrying it. Unlike untagging one
     /// clip, the clips keep their place and date: refreshing them all would
     /// push the newest recent clips past the item limit. Which of them the
-    /// limits then remove is counted by `removedByDeleting` for the user to
+    /// limits then remove is counted by `tagDeletion` for the user to
     /// confirm.
     static func removingTag(_ tagID: UUID, from entries: [ClipboardHistoryEntry]) -> [ClipboardHistoryEntry] {
         entries.map { entry in
@@ -56,12 +56,18 @@ enum ClipboardLibraryEditing {
         }
     }
 
-    /// How many clips leave history when `tagID` is deleted, given how the
-    /// item limit and retention period trim a list.
-    static func removedByDeleting(_ tagID: UUID, from entries: [ClipboardHistoryEntry],
-                                  retained: ([ClipboardHistoryEntry]) -> [ClipboardHistoryEntry]) -> Int {
+    /// The edit that deletes `tagID`, once `confirm` accepts how many clips
+    /// the item limit and retention period remove after it: clips only that
+    /// tag kept. Nil when declined, and nothing has changed. The edit takes
+    /// the history as it is when applied, since a copy can land while the
+    /// confirmation is open.
+    static func tagDeletion(_ tagID: UUID, in entries: [ClipboardHistoryEntry],
+                            retained: ([ClipboardHistoryEntry]) -> [ClipboardHistoryEntry],
+                            confirm: (_ removedCount: Int) -> Bool)
+        -> (([ClipboardHistoryEntry]) -> [ClipboardHistoryEntry])? {
         let edited = removingTag(tagID, from: entries)
-        return edited.count - retained(edited).count
+        guard confirm(edited.count - retained(edited).count) else { return nil }
+        return { removingTag(tagID, from: $0) }
     }
 
     /// A clip that just stopped being kept counts as used now and moves to
