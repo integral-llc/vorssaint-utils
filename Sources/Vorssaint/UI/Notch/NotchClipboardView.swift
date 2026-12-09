@@ -45,8 +45,11 @@ struct NotchClipboardView: View {
     private static let listSpace = "notch.clipboard.list"
 
     private var entries: [ClipboardHistoryEntry] {
-        let visible = preview ? history.entries : history.filteredEntries(matching: query, surface: searchSurface)
-        return visible.filter { !pinnedOnly || $0.isPinned }
+        let filter: ClipboardLibraryFilter = pinnedOnly ? .pinned : .all
+        if preview {
+            return ClipboardLibraryQuery.result(searched: history.entries, isSearching: false, filter: filter).entries
+        }
+        return history.libraryEntries(matching: query, surface: searchSurface, filter: filter).entries
     }
 
     /// Moving swaps neighbours in the list, which a search would misreport.
@@ -249,7 +252,8 @@ struct NotchClipboardView: View {
         GeometryReader { proxy in
             let visible = proxy.bounds(of: .named(Self.listSpace))?.height ?? size.height
             // The note line sits above what openHeight measures.
-            let height = min(openHeight(entry) + (entry.note == nil ? 0 : NotchClipboardCardSize.noteLineHeight), visible)
+            let height = min(openHeight(entry)
+                             + (ClipboardEntryHeadline.hasLine(entry) ? NotchClipboardCardSize.noteLineHeight : 0), visible)
             card(entry, lifted: true) { expandedCard(entry, place: place) }
                 .frame(height: height)
                 .background {
@@ -407,6 +411,7 @@ struct NotchClipboardView: View {
                 }
             } else {
                 HStack(spacing: 6) {
+                    ClipboardTagDots(tagIDs: entry.tagIDs, size: 5)
                     if entry.isPinned { Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.secondary) }
                     if place < 9, service.panelIsKey {
                         Text("⌘\(place + 1)").font(.system(size: 9.5, weight: .medium)).monospacedDigit()
@@ -448,6 +453,7 @@ struct NotchClipboardView: View {
             .help(permissions.accessibility ? text.clickRowShortcut : text.copy)
             HStack(spacing: 5) {
                 sourceBadge(entry)
+                ClipboardTagDots(tagIDs: entry.tagIDs, size: 5)
                 Text(entry.copiedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
                     .environment(\.locale, l10n.language.formattingLocale())
                     .font(.system(size: 9.5)).foregroundStyle(.tertiary).lineLimit(1)
@@ -484,6 +490,7 @@ struct NotchClipboardView: View {
         Divider()
         Button(entry.isPinned ? text.unpin : text.pin) { history.togglePin(entry) }
         Button(entry.note == nil ? text.addNote : text.editNote) { history.promptNote(for: entry) { NotchService.shared.presentationWindow } }
+        ClipboardLibraryMenuItems(entry: entry) { NotchService.shared.presentationWindow }
         Button(text.moveUp) { move(entry, .up) }
             .disabled(!canReorder || !history.canMove(entry, .up))
         Button(text.moveDown) { move(entry, .down) }
@@ -609,9 +616,9 @@ struct NotchClipboardView: View {
     }
 
     @ViewBuilder private func preview(_ entry: ClipboardHistoryEntry, compact: Bool, open: Bool = false) -> some View {
-        if let note = entry.note {
+        if let headline = ClipboardEntryHeadline.line(for: entry, render: { searchText($0, matching: searchTokens) }) {
             VStack(alignment: .leading, spacing: 2) {
-                searchText(note, matching: searchTokens)
+                headline
                     .font(.system(size: 11.5))
                     .fontWeight(.semibold)
                     .lineLimit(1)
@@ -677,7 +684,8 @@ struct NotchClipboardView: View {
                 searchText(open ? openText(entry) : entry.preview, matching: searchTokens)
                     .font(.system(size: 12))
                     // A note line takes the room of one text line.
-                    .lineLimit(open ? NotchClipboardCardSize.maximumOpenLines : (compact ? 2 : 3) - (entry.note == nil ? 0 : 1))
+                    .lineLimit(open ? NotchClipboardCardSize.maximumOpenLines
+                               : (compact ? 2 : 3) - (ClipboardEntryHeadline.hasLine(entry) ? 1 : 0))
                     .multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)

@@ -339,9 +339,10 @@ struct ClipboardQuickPanelView: View {
     @ViewBuilder
     private var sections: some View {
         let context = renderContext
-        if history.quickQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let pinned = history.pinnedEntries
-            let recent = history.recentEntries
+        let listing = history.libraryEntries(matching: history.quickQuery, surface: .quick)
+        if listing.isSectioned {
+            let pinned = listing.pinned
+            let recent = listing.others
             if layout == .list {
                 rows(title: text.pinned, entries: pinned, context: context)
                 rows(title: text.recent, entries: recent, followsSection: !pinned.isEmpty, context: context)
@@ -897,6 +898,7 @@ private struct QuickEntryView: View, Equatable {
                     Image(systemName: "pin.fill")
                         .foregroundStyle(Color.accentColor)
                 }
+                ClipboardTagDots(tagIDs: entry.tagIDs)
                 Spacer(minLength: 4)
                 if let shortcutIndex {
                     Text("⌘\(shortcutIndex + 1)")
@@ -949,9 +951,11 @@ private struct QuickEntryView: View, Equatable {
 
     @ViewBuilder
     private func contentWithNote<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        if let note = entry.note {
+        if let headline = ClipboardEntryHeadline.line(for: entry, render: {
+            SearchHighlightText.text($0, tokens: tokens, fontSize: 11.5)
+        }) {
             VStack(alignment: .leading, spacing: 3) {
-                SearchHighlightText.text(note, tokens: tokens, fontSize: 11.5)
+                headline
                     .font(.system(size: 11.5))
                     .fontWeight(.semibold)
                     .lineLimit(1)
@@ -1082,9 +1086,12 @@ private struct QuickEntryView: View, Equatable {
         } else if isRow {
             // A card shows these in its footer.
             VStack(alignment: .trailing, spacing: 3) {
-                Text(entry.copiedAt, style: .time)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.tertiary)
+                HStack(spacing: 5) {
+                    ClipboardTagDots(tagIDs: entry.tagIDs)
+                    Text(entry.copiedAt, style: .time)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.tertiary)
+                }
                 if let shortcutIndex {
                     Text("⌘\(shortcutIndex + 1)")
                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
@@ -1115,6 +1122,7 @@ private struct QuickEntryView: View, Equatable {
             history.togglePin(entry)
         }
         Button(entry.note == nil ? text.addNote : text.editNote) { history.promptNote(for: entry) { history.historyWindow } }
+        ClipboardLibraryMenuItems(entry: entry) { history.historyWindow }
         Button(text.moveUp) {
             history.move(entry, .up)
         }

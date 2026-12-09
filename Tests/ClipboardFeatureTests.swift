@@ -1522,7 +1522,7 @@ enum ClipboardFeatureTests {
             [enlargedPinned, protectedPinned],
             recentLimit: 10,
             textByteLimit: 10)
-        suite.expect(!ClipboardHistoryEditing.preservesPinnedEntries(
+        suite.expect(!ClipboardHistoryEditing.preservesKeptEntries(
             from: [budgetPinned, protectedPinned],
             in: trimmedPinned),
                "an edit that would evict another pinned clipboard item is rejected")
@@ -1555,10 +1555,10 @@ enum ClipboardFeatureTests {
             pinned.pinnedAt = Date()
             return pinned
         }
-        suite.expect(!ClipboardHistoryEditing.pinnedEntriesFit(oversizedPinnedHistory, byteLimit: encodedHistoryLimit)
-                && ClipboardHistoryEditing.pinnedEntriesFit(Array(oversizedPinnedHistory.prefix(2)),
+        suite.expect(!ClipboardHistoryEditing.keptEntriesFit(oversizedPinnedHistory, byteLimit: encodedHistoryLimit)
+                && ClipboardHistoryEditing.keptEntriesFit(Array(oversizedPinnedHistory.prefix(2)),
                                                             byteLimit: encodedHistoryLimit)
-                && ClipboardHistoryEditing.pinnedEntriesFit(escapingHistory, byteLimit: encodedHistoryLimit),
+                && ClipboardHistoryEditing.keptEntriesFit(escapingHistory, byteLimit: encodedHistoryLimit),
                "pinned entries are measured as escaped JSON against the saved file, unpinned ones do not count")
         let recentFits = { (index: Int) in
             ClipboardHistoryEditing.recentEntryFits(escapingHistory[index].id, in: escapingHistory,

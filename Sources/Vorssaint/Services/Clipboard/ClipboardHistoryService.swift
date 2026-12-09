@@ -172,7 +172,7 @@ final class ClipboardHistoryService: ObservableObject {
         }
         writeToPasteboard(selectedEntries) { [weak self] changeCount in
             if changeCount != nil {
-                self?.touch(selectedEntries.map(\.id))
+                self?.touch(selectedEntries.map(\.id), countingUse: true)
                 self?.latestPasteboardEntry = selectedEntries.count == 1 ? selectedEntries[0] : nil
             }
             completion(changeCount)
@@ -280,8 +280,9 @@ final class ClipboardHistoryService: ObservableObject {
     /// A reused recent entry moves to the top of the recent ones, the way a
     /// fresh copy of the same content does, and a selection keeps the order
     /// it was pasted in. A pinned entry keeps its place: pinned entries hold
-    /// an order set by hand and the first ⌘1 to ⌘9 shortcuts.
-    private func touch(_ entryIDs: [UUID]) {
+    /// an order set by hand and the first ⌘1 to ⌘9 shortcuts. A pick from
+    /// history counts toward Most used; a dictation app's restore does not.
+    private func touch(_ entryIDs: [UUID], countingUse: Bool = false) {
         var pasteOrder: [UUID: Int] = [:]
         for id in entryIDs where pasteOrder[id] == nil { pasteOrder[id] = pasteOrder.count }
         let now = Date()
@@ -296,6 +297,7 @@ final class ClipboardHistoryService: ObservableObject {
             let isReused = pasteOrder[entry.id] != nil
             if isReused {
                 entry.copiedAt = now
+                if countingUse { entry.useCount += 1 }
                 didUpdate = true
             }
             if entry.isPinned {
@@ -335,8 +337,8 @@ final class ClipboardHistoryService: ObservableObject {
         trimToLimit()
         let reverted: Bool
         if entries.contains(where: { $0.id == entry.id }),
-           ClipboardHistoryEditing.preservesPinnedEntries(from: previousEntries, in: entries),
-           !pinning || ClipboardHistoryEditing.pinnedEntriesFit(entries, byteLimit: encodedHistoryByteLimit) {
+           ClipboardHistoryEditing.preservesKeptEntries(from: previousEntries, in: entries),
+           !pinning || ClipboardHistoryEditing.keptEntriesFit(entries, byteLimit: encodedHistoryByteLimit) {
             reverted = false
         } else {
             entries = previousEntries
@@ -402,12 +404,34 @@ final class ClipboardHistoryService: ObservableObject {
                           mustStaySaved: Bool = false) -> Bool {
         trimToLimit()
         guard let edited = entries.first(where: { $0.id == id }),
-              ClipboardHistoryEditing.preservesPinnedEntries(from: previousEntries, in: entries),
-              edited.isPinned
-                ? ClipboardHistoryEditing.pinnedEntriesFit(entries, byteLimit: encodedHistoryByteLimit)
+              ClipboardHistoryEditing.preservesKeptEntries(from: previousEntries, in: entries),
+              edited.isKept
+                ? ClipboardHistoryEditing.keptEntriesFit(entries, byteLimit: encodedHistoryByteLimit)
                 : !mustStaySaved
                     || ClipboardHistoryEditing.recentEntryFits(id, in: entries, byteLimit: encodedHistoryByteLimit)
         else {
+            entries = previousEntries
+            return false
+        }
+        save()
+        return true
+    }
+
+    /// Applies a library change (titles, tags) to the whole list and saves it,
+    /// or puts the list back when trimming would drop a clip the edit still
+    /// keeps or, with `keepingChanged`, one it touched. Deleting a tag passes
+    /// false: the user confirmed which of its clips the limits then remove.
+    @discardableResult
+    func applyLibraryEdit(keepingChanged: Bool = true,
+                          _ edit: ([ClipboardHistoryEntry]) -> [ClipboardHistoryEntry]) -> Bool {
+        let previousEntries = entries
+        let edited = edit(previousEntries)
+        guard edited != previousEntries else { return true }
+        let required = keepingChanged ? ClipboardLibraryEditing.changedIDs(from: previousEntries, to: edited) : []
+        entries = edited
+        trimToLimit()
+        guard ClipboardLibraryEditing.keepsEdit(required, edited: edited, in: entries,
+                                                byteLimit: encodedHistoryByteLimit) else {
             entries = previousEntries
             return false
         }
@@ -988,17 +1012,7 @@ final class ClipboardHistoryService: ObservableObject {
         let hash = Self.sha256Hex(image.data)
         if let existing = entries.first(where: { $0.kind == .image && $0.imageHash == hash }) {
             entries.removeAll { $0.id == existing.id }
-            insertPromoted(ClipboardHistoryEntry(id: existing.id,
-                                                 text: "",
-                                                 copiedAt: Date(),
-                                                 pinnedAt: existing.pinnedAt,
-                                                 kind: .image,
-                                                 imageFile: existing.imageFile,
-                                                 imageHash: hash,
-                                                 imageWidth: existing.imageWidth,
-                                                 imageHeight: existing.imageHeight,
-                                                 note: existing.note),
-                           source: keepsSource ? existing.sourceBundleID : source)
+            insertPromoted(existing.recopied(), source: keepsSource ? existing.sourceBundleID : source)
         } else {
             guard let name = ClipboardImageStore.store(image.data) else { return }
             insertPromoted(ClipboardHistoryEntry(text: "",
@@ -1017,14 +1031,7 @@ final class ClipboardHistoryService: ObservableObject {
         let existing = entries.first(where: { $0.kind == .files && $0.filePaths == paths })
         entries.removeAll { $0.kind == .files && $0.filePaths == paths }
         if let existing {
-            insertPromoted(ClipboardHistoryEntry(id: existing.id,
-                                                 text: "",
-                                                 copiedAt: Date(),
-                                                 pinnedAt: existing.pinnedAt,
-                                                 kind: .files,
-                                                 filePaths: paths,
-                                                 note: existing.note),
-                           source: keepsSource ? existing.sourceBundleID : source)
+            insertPromoted(existing.recopied(), source: keepsSource ? existing.sourceBundleID : source)
         } else {
             insertPromoted(ClipboardHistoryEntry(text: "", kind: .files, filePaths: paths), source: source)
         }
@@ -1070,12 +1077,7 @@ final class ClipboardHistoryService: ObservableObject {
         let existing = entries.first(where: { $0.kind == .text && $0.text == text })
         entries.removeAll { $0.kind == .text && $0.text == text }
         if let existing {
-            insertPromoted(ClipboardHistoryEntry(id: existing.id,
-                                                 text: text,
-                                                 copiedAt: Date(),
-                                                 pinnedAt: existing.pinnedAt,
-                                                 note: existing.note),
-                           source: keepsSource ? existing.sourceBundleID : source)
+            insertPromoted(existing.recopied(), source: keepsSource ? existing.sourceBundleID : source)
         } else {
             insertPromoted(ClipboardHistoryEntry(text: text), source: source)
         }
@@ -1085,20 +1087,26 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     func trimToLimit() {
+        let trimmed = retainedUnderCurrentLimits(entries)
+        if trimmed != entries {
+            entries = trimmed
+            save()
+        }
+    }
+
+    /// `candidate` as the item limit and the retention period would leave it,
+    /// so a change can say what it would cost before it is made.
+    func retainedUnderCurrentLimits(_ candidate: [ClipboardHistoryEntry]) -> [ClipboardHistoryEntry] {
         let limit = Defaults.sanitizedClipboardHistoryLimit(
             UserDefaults.standard.integer(forKey: DefaultsKey.clipboardHistoryLimit)
         )
         let retentionDays = Defaults.sanitizedClipboardHistoryRetentionDays(
             UserDefaults.standard.integer(forKey: DefaultsKey.clipboardHistoryRetentionDays)
         )
-        let trimmed = ClipboardHistoryEditing.retainedEntries(entries,
-                                                              recentLimit: limit,
-                                                              retentionDays: retentionDays,
-                                                              ageExemptIDs: Set([editingEntryID].compactMap { $0 }))
-        if trimmed != entries {
-            entries = trimmed
-            save()
-        }
+        return ClipboardHistoryEditing.retainedEntries(candidate,
+                                                       recentLimit: limit,
+                                                       retentionDays: retentionDays,
+                                                       ageExemptIDs: Set([editingEntryID].compactMap { $0 }))
     }
 
     /// The saved file drops whatever it cannot hold, pinned items included, so
@@ -1113,6 +1121,7 @@ final class ClipboardHistoryService: ObservableObject {
     private func insertPromoted(_ entry: ClipboardHistoryEntry, source: String?) {
         var entry = entry
         entry.sourceBundleID = source
+        if entry.firstCopiedAt == nil { entry.firstCopiedAt = entry.copiedAt }
         if entry.isPinned {
             entries.insert(entry, at: 0)
         } else {
@@ -1190,6 +1199,9 @@ final class ClipboardHistoryService: ObservableObject {
         }
         entries = ClipboardHistoryEntry.restoringUniqueIDs(decoded)
         normalizeEntryOrder()
+        // A tag id the library lacks becomes a visible tag again, so the clips
+        // it keeps stay kept and can be untagged by hand.
+        ClipboardLibraryActions.adoptUnknownTags(in: entries)
         trimToLimit()
         // latestPasteboardEntry is deliberately left nil here rather than
         // seeded from recentEntries.first: entries just came off disk and

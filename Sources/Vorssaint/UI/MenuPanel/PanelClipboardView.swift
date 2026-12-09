@@ -38,7 +38,7 @@ struct PanelClipboardView: View {
     }
 
     private var filteredEntries: [ClipboardHistoryEntry] {
-        history.filteredEntries(matching: query, surface: searchSurface)
+        history.libraryEntries(matching: query, surface: searchSurface).entries
     }
 
     private var canReorderEntries: Bool {
@@ -239,13 +239,20 @@ struct PanelClipboardView: View {
 
     private func entryRow(_ entry: ClipboardHistoryEntry) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            if entry.isPinned {
-                Label(text.pinned, systemImage: "pin.fill")
-                    .font(.system(size: 9.5, weight: .bold))
-                    .foregroundStyle(Color.accentColor)
+            if entry.isPinned || !entry.tagIDs.isEmpty {
+                HStack(spacing: 6) {
+                    if entry.isPinned {
+                        Label(text.pinned, systemImage: "pin.fill")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    ClipboardTagDots(tagIDs: entry.tagIDs)
+                }
             }
-            if let note = entry.note {
-                SearchHighlightText.text(note, tokens: searchTokens, fontSize: 10)
+            if let headline = ClipboardEntryHeadline.line(for: entry, render: {
+                SearchHighlightText.text($0, tokens: searchTokens, fontSize: 10)
+            }) {
+                headline
                     .font(.system(size: 10))
                     .fontWeight(.semibold)
                     .lineLimit(1)

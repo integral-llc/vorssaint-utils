@@ -55,10 +55,15 @@ struct ClipboardEntryPreviewSidebar: View {
 
     private var sidebarHeader: some View {
         HStack(spacing: 8) {
-            Label(text.previewLabel, systemImage: "doc.text.magnifyingglass")
+            Label(entry?.title ?? text.previewLabel, systemImage: "doc.text.magnifyingglass")
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
             Spacer()
+            if let entry {
+                titleButton(entry)
+            }
             Button(action: onClose) {
                 Image(systemName: "xmark")
                     .font(.system(size: 9.5, weight: .semibold))
@@ -71,6 +76,23 @@ struct ClipboardEntryPreviewSidebar: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+    }
+
+    private func titleButton(_ entry: ClipboardHistoryEntry) -> some View {
+        let library = FeatureStrings.clipboardLibrary(l10n.language)
+        let label = entry.title == nil ? library.addTitle : library.editTitle
+        return Button {
+            ClipboardLibraryActions.promptTitle(for: entry) { ClipboardHistoryService.shared.historyWindow }
+        } label: {
+            Image(systemName: "character.cursor.ibeam")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 20, height: 20)
+        }
+        .buttonStyle(.plain)
+        .disabled(editingEntryID == entry.id)
+        .help(label)
+        .accessibilityLabel(label)
     }
 
     /// One text view for every text entry: JSON laid out after the entry

@@ -979,14 +979,15 @@ extension NSAlert {
     /// island a tool asks the same question on its own, just above it, like
     /// the Scratchpad page does, and the island gets the keyboard back after.
     static func confirmAboveIsland(_ title: String, message: String, action: String,
-                                   destructive: Bool, cancel: String) -> Bool {
+                                   destructive: Bool, cancel: String, over presenter: NSWindow? = nil) -> Bool {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: action).hasDestructiveAction = destructive
         // Escape cancels in every language, like the dialog's cancel role.
         alert.addButton(withTitle: cancel).keyEquivalent = "\u{1b}"
-        return alert.runAboveIsland() == .alertFirstButtonReturn
+        let response = presenter.map { alert.run(above: $0) } ?? alert.runAboveIsland()
+        return response == .alertFirstButtonReturn
     }
 
     /// One-line text prompt above the window that asked for it; nil when cancelled.
