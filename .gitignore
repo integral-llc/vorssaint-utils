@@ -29,3 +29,6 @@ xcuserdata/
 
 # Local deploy numbering (Tools/deploy-version.sh)
 .deploy-state
+
+# Foreman run state: worktree logs, orders and diffs
+.foreman/
