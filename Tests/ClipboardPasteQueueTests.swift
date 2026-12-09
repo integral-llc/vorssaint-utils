@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import Carbon.HIToolbox
+import Combine
 import Foundation
 
 /// The paste queue: the order it pastes in, when it ends, and that its
@@ -16,6 +17,7 @@ enum ClipboardPasteQueueTests {
         escapeTiming(suite)
         endings(suite)
         deletedClips(suite)
+        recopies(suite)
         replacing(suite)
         hotkey(suite)
         defaults(suite)
@@ -224,6 +226,44 @@ enum ClipboardPasteQueueTests {
                      "one clip is not a queue")
         recorder.queue.start([ids[0], ids[0]])
         suite.expect(!recorder.queue.isActive, "the same clip twice is still one clip")
+    }
+
+    private final class History: ObservableObject {
+        @Published var entries: [ClipboardHistoryEntry]
+        init(_ entries: [ClipboardHistoryEntry]) { self.entries = entries }
+
+        /// What promote does when a saved clip is copied again: out, then back
+        /// in at the top under the same id, as two published writes.
+        func recopy(_ id: UUID) {
+            guard let entry = entries.first(where: { $0.id == id }) else { return }
+            entries.removeAll { $0.id == id }
+            entries.insert(entry.recopied(), at: 0)
+        }
+    }
+
+    private static func settle() {
+        let until = Date().addingTimeInterval(0.05)
+        while Date() < until { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+    }
+
+    /// The service's history observation, driven through a real publisher.
+    private static func recopies(_ suite: TestSuite) {
+        let list = clips(2)
+        let history = History(list)
+        let recorder = Recorder()
+        recorder.queue.start(list.map(\.id))
+        let observation = recorder.queue.reconcileAfterChanges(to: history.$entries) { history.entries }
+        _ = recorder.queue.next(in: history.entries)
+        history.recopy(list[1].id)
+        settle()
+        suite.expect(recorder.queue.isActive && recorder.ends.isEmpty
+                     && recorder.queue.peek(in: history.entries)?.entry.id == list[1].id,
+                     "recopying the last waiting clip keeps the queue, with that clip still next")
+        history.entries.removeAll { $0.id == list[1].id }
+        settle()
+        suite.expect(!recorder.queue.isActive && recorder.ends == [.entriesGone],
+                     "deleting the last waiting clip still ends the queue once the change settles")
+        observation.cancel()
     }
 
     private static func deletedClips(_ suite: TestSuite) {

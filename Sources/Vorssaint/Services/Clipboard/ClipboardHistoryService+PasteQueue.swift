@@ -189,8 +189,8 @@ final class ClipboardPasteQueueService {
         lockObserver = DistributedNotificationCenter.default().addObserver(
             forName: Self.lockNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.queue.end(.screenLocked) }
-        entriesObservation = history.$entries.sink { [weak self] entries in
-            self?.queue.reconcile(with: entries)
+        entriesObservation = queue.reconcileAfterChanges(to: history.$entries) { [weak self] in
+            self?.history.entries ?? []
         }
         // Listen-only: the key still reaches the app in front.
         escapeMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in

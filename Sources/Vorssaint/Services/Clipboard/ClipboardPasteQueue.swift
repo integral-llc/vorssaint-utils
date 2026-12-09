@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Vorssaint
 
+import Combine
 import Foundation
 
 /// Why a paste queue stopped. The glue decides which of these deserve a
@@ -160,6 +161,18 @@ final class ClipboardPasteQueue {
         pasted = 0
         _ = setHotkeyRegistered(false)
         didEnd(reason)
+    }
+}
+
+extension ClipboardPasteQueue {
+    /// Reconciles once a history change has settled. A recopy takes a clip
+    /// out and puts it back under the same id in two writes, and the history
+    /// publishes each one, before the property even changes; reconciling
+    /// there would see the last waiting clip gone halfway and end the queue.
+    /// On the next main-queue turn `current` reads the finished list.
+    func reconcileAfterChanges<P: Publisher>(to changes: P, current: @escaping () -> [ClipboardHistoryEntry])
+        -> AnyCancellable where P.Failure == Never {
+        changes.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.reconcile(with: current()) }
     }
 }
 
