@@ -105,7 +105,32 @@ enum ClipboardDragBridgeTests {
         suite.expect(!ClipboardDragBridge.admitsDrop([])
                      && !ClipboardDragBridge.admitsDrop(["com.example.opaque"]),
                      "a drag with nothing history keeps is not admitted")
+        validation(suite)
         shelfPrecedence(suite)
+    }
+
+    /// While the drag is over the target SwiftUI only answers conformance
+    /// questions; its providers come in `performDrop`. Each drag here is the
+    /// identifiers its items carry, asked the way DropInfo answers.
+    private static func validation(_ suite: TestSuite) {
+        func admits(_ identifiers: [String]) -> Bool {
+            ClipboardDragBridge.admitsDrop(hasItemsConforming: { wanted in
+                identifiers.contains { id in wanted.contains { UTType(importedAs: id).conforms(to: $0) } }
+            })
+        }
+        let marker = ClipboardDragBridge.internalMarkerType
+        suite.expect(admits([UTType.fileURL.identifier]) && admits([UTType.utf8PlainText.identifier])
+                     && admits([UTType.png.identifier]) && admits([UTType.url.identifier]),
+                     "a Finder file, text, a picture and a link validate before any provider exists")
+        suite.expect(!admits([UTType.utf8PlainText.identifier, marker]) && !admits([UTType.fileURL.identifier, marker]),
+                     "a drag out of history fails validation, so it never lights the target")
+        suite.expect(!admits([]) && !admits(["com.example.opaque"]), "a drag with nothing history keeps fails validation")
+        let views = (try? String(contentsOfFile: "Sources/Vorssaint/UI/MenuPanel/ClipboardDragViews.swift",
+                                 encoding: .utf8)) ?? ""
+        let validate = views.components(separatedBy: "func validateDrop(").last?
+            .components(separatedBy: "func dropEntered(").first ?? ""
+        suite.expect(validate.contains("admitsDrop(hasItemsConforming:") && !validate.contains("itemProviders"),
+                     "validation asks conformance, never for providers SwiftUI only gives in performDrop")
     }
 
     private static func shelfPrecedence(_ suite: TestSuite) {

@@ -108,6 +108,14 @@ enum ClipboardDragBridge {
         return types.contains { type in dropTypes.contains { type.conforms(to: $0) } }
     }
 
+    /// The same answer while the drag is still over the target. SwiftUI hands
+    /// out a drop's providers in `performDrop` alone, so validation can only
+    /// ask whether any item conforms; `performDrop` then checks the
+    /// identifiers themselves before anything loads.
+    static func admitsDrop(hasItemsConforming: ([UTType]) -> Bool) -> Bool {
+        !hasItemsConforming([UTType(importedAs: internalMarkerType)]) && hasItemsConforming(dropTypes)
+    }
+
     static let dropTypes: [UTType] = [.fileURL, .image, .url, .plainText]
 
     struct DroppedImage: Equatable {

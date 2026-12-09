@@ -66,11 +66,8 @@ private struct ClipboardDropTarget: ViewModifier {
 private struct ClipboardDropDelegate: DropDelegate {
     @Binding var isTargeted: Bool
 
-    private func providers(_ info: DropInfo) -> [NSItemProvider] { info.itemProviders(for: [.item]) }
-
     func validateDrop(info: DropInfo) -> Bool {
-        let types = providers(info).flatMap(\.registeredTypeIdentifiers)
-        return ClipboardDragBridge.admitsDrop(types)
+        ClipboardDragBridge.admitsDrop(hasItemsConforming: info.hasItemsConforming(to:))
     }
 
     func dropEntered(info: DropInfo) { isTargeted = true }
@@ -79,7 +76,7 @@ private struct ClipboardDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         isTargeted = false
-        return ClipboardDropLoader.accept(providers(info))
+        return ClipboardDropLoader.accept(info.itemProviders(for: [.item]))
     }
 }
 
