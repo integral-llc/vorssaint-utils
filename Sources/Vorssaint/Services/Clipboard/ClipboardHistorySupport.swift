@@ -441,11 +441,23 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         // Library fields are extras: a malformed one reads as absent rather
         // than failing the whole history, which would then load empty.
         title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? nil
-        storedTagIDs = ((try? container.decodeIfPresent([UUID].self, forKey: .storedTagIDs)) ?? nil)
+        // Per element: one damaged id must not take the valid ones with it,
+        // or the clip stops being kept and the next trim can delete it.
+        storedTagIDs = ((try? container.decodeIfPresent([LossyUUID].self, forKey: .storedTagIDs)) ?? nil)
+            .map { $0.compactMap(\.value) }
             .flatMap { $0.isEmpty ? nil : $0 }
         storedUseCount = ((try? container.decodeIfPresent(Int.self, forKey: .storedUseCount)) ?? nil)
             .flatMap { $0 > 0 ? $0 : nil }
         firstCopiedAt = (try? container.decodeIfPresent(Date.self, forKey: .firstCopiedAt)) ?? nil
+    }
+}
+
+/// An array element that reads as nil instead of failing the whole array.
+private struct LossyUUID: Decodable {
+    let value: UUID?
+
+    init(from decoder: Decoder) {
+        value = try? decoder.singleValueContainer().decode(UUID.self)
     }
 }
 

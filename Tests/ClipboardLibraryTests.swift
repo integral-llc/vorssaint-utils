@@ -77,6 +77,37 @@ enum ClipboardLibraryTests {
             """#.utf8))
         suite.expect(malformed?.map(\.text) == ["a", "b"] && malformed?.first?.isKept == false,
                      "a malformed library field reads as absent instead of emptying the whole history")
+        partlyDamagedTags(suite)
+    }
+
+    /// One bad id among a clip's tags: the valid ones still keep an expired
+    /// clip through the launch trim and the save after it.
+    private static func partlyDamagedTags(_ suite: TestSuite) {
+        let valid = UUID()
+        let expired = Date().addingTimeInterval(-400 * 86_400).timeIntervalSinceReferenceDate
+        let json = #"[{"text":"expired, tagged","copiedAt":\#(expired),"tagIDs":["\#(valid.uuidString)","not-a-uuid",42]},"#
+            + #"{"text":"expired, untagged","copiedAt":\#(expired)}]"#
+        guard let loaded = try? JSONDecoder().decode([ClipboardHistoryEntry].self, from: Data(json.utf8)) else {
+            suite.expect(false, "a clip with a damaged tag id still loads")
+            return
+        }
+        suite.expect(loaded.count == 2 && loaded[0].tagIDs == [valid] && loaded[0].isKept,
+                     "a damaged tag id is dropped and the valid ones keep the clip kept")
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vorssaint-clipboard-damaged-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let store = ClipboardTagStore(url: directory.appendingPathComponent(ClipboardTagStore.fileName))
+        store.adoptUnknownTags(in: loaded) { "Recovered \($0)" }
+        let launched = ClipboardHistoryEditing.retainedEntries(loaded, recentLimit: 50, retentionDays: 30)
+        suite.expect(launched.map(\.text) == ["expired, tagged"] && store.tag(valid) != nil,
+                     "the launch trim removes the expired untagged clip and keeps the tagged one")
+
+        let saved = ClipboardHistoryEditing.encodedHistory(launched)
+        let reloaded = saved.flatMap { try? JSONDecoder().decode([ClipboardHistoryEntry].self, from: $0.data) }
+        suite.expect(reloaded?.map(\.id) == [loaded[0].id] && reloaded?.first?.tagIDs == [valid],
+                     "after the save the clip comes back with its valid tag")
     }
 
     // MARK: - Kept rule
