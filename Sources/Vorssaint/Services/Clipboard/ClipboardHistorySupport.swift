@@ -254,6 +254,13 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     }
     private var storedFirstCopiedAt: Date?
 
+    /// This clip carrying `previous`'s first copy record, recorded or not.
+    func keepingFirstCopyRecord(of previous: Self) -> Self {
+        var entry = self
+        entry.storedFirstCopiedAt = previous.storedFirstCopiedAt
+        return entry
+    }
+
     init(id: UUID = UUID(),
          text: String,
          copiedAt: Date = Date(),

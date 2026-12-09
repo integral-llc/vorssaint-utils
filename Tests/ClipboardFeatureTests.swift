@@ -2254,6 +2254,7 @@ enum ClipboardPreviewContract {
         var quickLayout = ClipboardHistoryLayout.list
         var quickSelectionID: UUID?
         var quickSelectionIsVisible = false
+        var editingEntryID: UUID?
         var quickBatchEntryIDs: Set<UUID> = []
         var keyboardSelectionPointer: NSPoint?
         enum NSCursor { static func setHiddenUntilMouseMoves(_ hidden: Bool) {} }

@@ -48,8 +48,10 @@ extension ClipboardHistoryService {
     /// A new filter or order starts from its first clip, as a new search
     /// does: a highlight kept from the old order could land anywhere in the
     /// new one, out of sight, and Return or Option-Delete would act on it.
-    /// A new filter also drops the batch, which it may hide. The shelf
-    /// ignores both choices, so it keeps its selection.
+    /// A new filter also drops the batch, which it may hide. A clip with an
+    /// unsaved draft keeps the highlight instead: the preview follows it, and
+    /// moving it would throw the draft away. The shelf ignores both choices,
+    /// so it keeps its selection.
     func observeLibraryChoices() -> AnyCancellable {
         let library = ClipboardQuickLibrary.shared
         // @Published emits its current value on subscribing; only changes count.
@@ -58,7 +60,11 @@ extension ClipboardHistoryService {
         return filters.merge(with: sorts).sink { [weak self] filterChanged in
             guard let self, self.quickLayout == .list else { return }
             if filterChanged { self.clearQuickBatchSelection() }
-            self.resetQuickSelection()
+            if let editing = self.editingEntryID, let entry = self.entries.first(where: { $0.id == editing }) {
+                self.selectQuickEntry(entry)
+            } else {
+                self.resetQuickSelection()
+            }
         }
     }
 

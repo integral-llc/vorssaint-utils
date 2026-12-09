@@ -340,12 +340,13 @@ struct ClipboardQuickPanelView: View {
                 .onChange(of: history.quickQuery) { _, _ in
                     scrollSelectedEntry(with: proxy)
                 }
-                // A new filter or order starts from its top, like a new search.
+                // A new filter or order starts from its top, like a new search,
+                // unless a draft holds the highlight on its clip.
                 .onChange(of: library.filter) { _, _ in
-                    proxy.scrollTo(Self.topAnchorID, anchor: .top)
+                    scrollAfterLibraryChoice(with: proxy)
                 }
                 .onChange(of: library.sort) { _, _ in
-                    proxy.scrollTo(Self.topAnchorID, anchor: .top)
+                    scrollAfterLibraryChoice(with: proxy)
                 }
                 // The preview takes its width out of the strip, so a card
                 // near the trailing edge would slide out of view under it.
@@ -573,6 +574,14 @@ struct ClipboardQuickPanelView: View {
         .controlSize(.small)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+    }
+
+    private func scrollAfterLibraryChoice(with proxy: ScrollViewProxy) {
+        if history.editingEntryID != nil {
+            scrollSelectedEntry(with: proxy)
+        } else {
+            proxy.scrollTo(Self.topAnchorID, anchor: .top)
+        }
     }
 
     private func scrollSelectedEntry(with proxy: ScrollViewProxy) {

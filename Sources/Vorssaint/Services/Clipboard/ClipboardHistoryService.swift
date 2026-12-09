@@ -316,7 +316,8 @@ final class ClipboardHistoryService: ObservableObject {
         }
         guard didUpdate else { return }
         reused.sort { pasteOrder[$0.id, default: 0] < pasteOrder[$1.id, default: 0] }
-        entries = pinned + reused + others
+        entries = ClipboardLibraryEditing.fittingFirstCopyRecords(pinned + reused + others, previous: entries,
+                                                                  byteLimit: encodedHistoryByteLimit)
         save()
     }
 
@@ -1934,7 +1935,7 @@ final class ClipboardHistoryService: ObservableObject {
         }
     }
 
-    private func selectQuickEntry(_ entry: ClipboardHistoryEntry) {
+    func selectQuickEntry(_ entry: ClipboardHistoryEntry) {
         // Each publish redraws the window; a click on the chosen card changes nothing.
         if quickSelectionID != entry.id { quickSelectionID = entry.id }
         if !quickSelectionIsVisible { quickSelectionIsVisible = true }

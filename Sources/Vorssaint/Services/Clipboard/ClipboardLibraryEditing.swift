@@ -101,6 +101,18 @@ enum ClipboardLibraryEditing {
         return Set(edited.lazy.filter { before[$0.id] != $0 }.map(\.id))
     }
 
+    /// A reuse that fixes first copy dates adds a key to each reused record.
+    /// When the kept clips would then overflow the saved file, the next save
+    /// would drop one of them, so the reused clips keep their old records
+    /// instead: a place in First Copied is worth less than a pinned or
+    /// tagged clip. The reuse itself still counts.
+    static func fittingFirstCopyRecords(_ updated: [ClipboardHistoryEntry], previous: [ClipboardHistoryEntry],
+                                        byteLimit: Int) -> [ClipboardHistoryEntry] {
+        guard !ClipboardHistoryEditing.keptEntriesFit(updated, byteLimit: byteLimit) else { return updated }
+        let before = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return updated.map { entry in before[entry.id].map(entry.keepingFirstCopyRecord(of:)) ?? entry }
+    }
+
     /// Whether a trimmed history still holds what the edit must not lose:
     /// every clip the edited list keeps, every clip in `required`, and a
     /// saved file with room for them.

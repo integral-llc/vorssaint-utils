@@ -15,6 +15,7 @@ enum ClipboardQuickLibraryTests {
         quickSelection(suite)
         batchLeavingFilter(suite)
         choicesResetSelection(suite)
+        draftHoldsSelection(suite)
         grid(suite)
         tilePictures(suite)
         sizing(suite)
@@ -276,6 +277,49 @@ enum ClipboardQuickLibraryTests {
         suite.expect(shelfPick != service.filteredQuickEntries.first?.id
                      && service.selectedQuickEntry?.id == shelfPick && service.quickBatchEntryIDs == [rare.id],
                      "the shelf keeps its highlight and batch, since it ignores sort and filter")
+    }
+
+    /// The preview edits the highlighted clip and drops its draft when the
+    /// highlight moves, so a new order or filter must leave it in place.
+    private static func draftHoldsSelection(_ suite: TestSuite) {
+        let library = ClipboardQuickLibrary.shared
+        let saved = (library.filter, library.sort)
+        library.filter = .all
+        library.sort = .recent
+        let service = ClipboardPreviewContract.Service()
+        let observation = service.observeLibraryChoices()
+        defer {
+            observation.cancel()
+            (library.filter, library.sort) = saved
+        }
+        let rare = entry("rare", uses: 0), daily = entry("daily", uses: 9)
+        let weekly = entry("https://weekly.example", uses: 4), once = entry("once", uses: 1)
+        service.setEntries([rare, daily, weekly, once])
+
+        service.moveQuickSelection(1)
+        service.moveQuickSelection(3)
+        service.editingEntryID = once.id
+        library.sort = .mostUsed
+        suite.expect(service.selectedQuickEntry?.id == once.id && service.quickSelectionID == once.id,
+                     "a re-sort while a clip's draft is open keeps the highlight, and the preview, on that clip")
+
+        service.editingEntryID = nil
+        library.sort = .recent
+        suite.expect(service.selectedQuickEntry?.id == rare.id, "with no draft open a re-sort starts from the top")
+        service.editingEntryID = rare.id
+        library.sort = .mostUsed
+        suite.expect(service.selectedQuickEntry?.id == rare.id,
+                     "a draft on the first clip, never reached by the arrow keys, stays put when the sort moves it down")
+
+        service.quickBatchEntryIDs = [daily.id]
+        library.filter = .category(.text)
+        suite.expect(service.selectedQuickEntry?.id == rare.id && service.quickBatchEntryIDs.isEmpty,
+                     "a new filter that still lists the draft's clip keeps it highlighted and still clears the batch")
+
+        service.editingEntryID = nil
+        library.sort = .title
+        suite.expect(service.quickSelectionID == nil && service.selectedQuickEntry?.id == daily.id,
+                     "once the draft is saved or cancelled, choices reset the highlight again")
     }
 
     private static func grid(_ suite: TestSuite) {

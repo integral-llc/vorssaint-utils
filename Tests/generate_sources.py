@@ -818,6 +818,7 @@ def main():
               "    private func scheduleDeferredSearch(",
               "    func moveQuickSelection(", "    func removeSelectedQuickEntries(",
               "    func resetQuickSelection(", "    func clearQuickBatchSelection(",
+              "    func selectQuickEntry(",
               "    private var quickBatchEntries:", "    private func quickEntriesForPrimaryAction(",
               "    private func selectedQuickIndex(", "    private func promote(",
               "    private func promoteImage(", "    private func promoteFiles(",
@@ -944,7 +945,7 @@ def main():
     write("QuickPaste.swift", "import Foundation\n"
           + "extension ClipboardFeatureTests.QuickPasteHost {\n"
           + "".join(declaration(clipboard, prefix) for prefix in [
-              "    func activateQuickCard(", "    private func selectQuickEntry(",
+              "    func activateQuickCard(", "    func selectQuickEntry(",
               "    func copyQuickEntry(_ entry:", "    func copyQuickEntries("])
           + declaration(clipboard, "    private var anotherWindowHasKeys:").replace("private var", "var", 1)
           + declaration("Sources/Vorssaint/Services/Clipboard/ClipboardHistoryService.swift",

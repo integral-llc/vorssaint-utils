@@ -80,6 +80,7 @@ enum ClipboardLibraryTests {
                      "a malformed library field reads as absent instead of emptying the whole history")
         partlyDamagedTags(suite)
         firstCopiedSurvivesReuse(suite)
+        reuseNearByteLimit(suite)
     }
 
     /// One bad id among a clip's tags: the valid ones still keep an expired
@@ -120,6 +121,55 @@ enum ClipboardLibraryTests {
                      && ClipboardHistoryEditing.unpinned(fresh, now: later).firstCopiedAt == copiedAt
                      && fresh.recopied(at: later).firstCopiedAt == copiedAt,
                      "a new clip starts with its first copy date, and unpinning or copying it again keeps it")
+    }
+
+    /// Kept clips that fill the saved file almost to the byte: recording a
+    /// reused clip's first copy date must not push one of them out.
+    private static func reuseNearByteLimit(_ suite: TestSuite) {
+        let copiedAt = Date().addingTimeInterval(-600)
+        let earlier = copiedAt.addingTimeInterval(-86_400)
+        // Uses already counted, so the reuse's new count takes no new key and
+        // only the first copy record can grow the file.
+        let kept = (0..<3).map { index -> ClipboardHistoryEntry in
+            var clip = ClipboardHistoryEntry(text: String(repeating: "kept \(index) ", count: 30),
+                                             copiedAt: copiedAt, pinnedAt: copiedAt)
+            clip.useCount = 5
+            if index == 2 { clip.firstCopiedAt = earlier }
+            return clip
+        }
+        var low = 2, high = 1_000_000
+        while low < high {
+            let middle = (low + high) / 2
+            if ClipboardHistoryEditing.keptEntriesFit(kept, byteLimit: middle) { high = middle } else { low = middle + 1 }
+        }
+        // Room for a copy date a few digits longer, not for a whole new key.
+        let byteLimit = low + 10
+        let service = ClipboardPreviewContract.Service()
+        service.encodedHistoryByteLimit = byteLimit
+        service.setEntries(kept + [ClipboardHistoryEntry(text: "recent")])
+
+        service.copy(kept[0]) { _ in }
+        service.pendingWrite?(true)
+        let reused = service.entries.first { $0.id == kept[0].id }
+        suite.expect(ClipboardHistoryEditing.keptEntriesFit(service.entries, byteLimit: byteLimit),
+                     "reusing a pinned clip near the file's limit leaves every kept clip room to be saved")
+        suite.expect(reused.map { $0.copiedAt > copiedAt && $0.useCount == 6 } == true,
+                     "the reuse still counts: the clip moves up and its use is counted")
+        suite.expect(reused?.firstCopiedAt == reused?.copiedAt,
+                     "only the first copy date goes unrecorded when recording it would not fit")
+
+        service.copy(kept[2]) { _ in }
+        service.pendingWrite?(true)
+        suite.expect(service.entries.first { $0.id == kept[2].id }?.firstCopiedAt == earlier
+                     && ClipboardHistoryEditing.keptEntriesFit(service.entries, byteLimit: byteLimit),
+                     "a first copy date already recorded is kept, since keeping it costs no room")
+
+        let roomy = ClipboardPreviewContract.Service()
+        roomy.setEntries(kept)
+        roomy.copy(kept[1]) { _ in }
+        roomy.pendingWrite?(true)
+        suite.expect(roomy.entries.first { $0.id == kept[1].id }?.firstCopiedAt == copiedAt,
+                     "with room to spare the reuse records the first copy date")
     }
 
     private static func partlyDamagedTags(_ suite: TestSuite) {
