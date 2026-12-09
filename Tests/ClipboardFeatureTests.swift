@@ -106,7 +106,18 @@ enum ClipboardFeatureTests {
         var pasteTargetApp: App?
         var copiedCardIDs: [UUID] = []
         func hideHistoryWindow() { shelfIsSlidingOut = true }
+        /// A busy or timed out lane refuses the write without touching content.
+        var laneIsBusy = false
+        /// Stands in for the production check that content can still be written.
+        var contentIsWritable = true
+        static func plannedWrite(for list: [ClipboardHistoryEntry]) -> Int? {
+            host?.contentIsWritable == true ? 1 : nil
+        }
         func copyRecordingChangeCount(_ entries: [ClipboardHistoryEntry], completion: @escaping (Int?) -> Void) {
+            if laneIsBusy || !contentIsWritable {
+                completion(nil)
+                return
+            }
             copiedCardIDs.append(contentsOf: entries.map(\.id))
             clipboardCount += 1
             completion(clipboardCount)
@@ -2213,7 +2224,52 @@ enum ClipboardFeatureTests {
             suite.expect(host.events.isEmpty,
                    "quick paste with no target app stays a silent copy, found \(host.events)")
         }
+        pasteOutcomes(suite)
+    }
 
+    /// The paste queue commits, skips or keeps a clip from the outcome that
+    /// `copyQuickEntries` reports, so each case has to answer exactly once.
+    private static func pasteOutcomes(_ suite: TestSuite) {
+        struct Run {
+            let outcomes: [ClipboardPasteOutcome]
+            let events: [String]
+            let pasteAlreadyPosted: [Bool]
+        }
+        func run(prepare: (QuickPasteHost) -> Void = { _ in },
+                 duringDelay: (QuickPasteHost) -> Void = { _ in }) -> Run {
+            let host = QuickPasteHost()
+            host.holdsDelayedWork = true
+            host.trusted = true
+            let app = QuickPasteHost.App(isTerminated: false)
+            host.pasteTargetApp = app
+            host.frontmost = app
+            prepare(host)
+            var outcomes: [ClipboardPasteOutcome] = []
+            var pasteAlreadyPosted: [Bool] = []
+            host.copyQuickEntries([ClipboardHistoryEntry(text: "Next")]) { [unowned host] outcome in
+                outcomes.append(outcome)
+                pasteAlreadyPosted.append(host.events.contains("paste"))
+            }
+            host.shelfDidLeave()
+            duringDelay(host)
+            host.runDelayedWork()
+            return Run(outcomes: outcomes, events: host.events, pasteAlreadyPosted: pasteAlreadyPosted)
+        }
+
+        let pasted = run()
+        suite.expect(pasted.outcomes == [.pasted] && pasted.events.contains("paste"),
+                     "a paste that goes out reports pasted exactly once, found \(pasted.outcomes)")
+        suite.expect(pasted.pasteAlreadyPosted == [true],
+                     "pasted is not reported before Command-V is posted, found \(pasted.pasteAlreadyPosted)")
+        let reopened = run(duringDelay: { $0.quickWindowPresentationID = UUID() })
+        suite.expect(reopened.outcomes == [.notPasted] && !reopened.events.contains("paste"),
+                     "a new presentation during the delay reports not pasted, found \(reopened.outcomes)")
+        let gone = run(prepare: { $0.contentIsWritable = false })
+        suite.expect(gone.outcomes == [.writeFailed] && !gone.events.contains("paste"),
+                     "content that can no longer be written reports a write failure, found \(gone.outcomes)")
+        let busy = run(prepare: { $0.laneIsBusy = true })
+        suite.expect(busy.outcomes == [.notPasted] && !busy.events.contains("paste"),
+                     "a busy lane keeps the clip next instead of reporting a failure, found \(busy.outcomes)")
     }
 }
 

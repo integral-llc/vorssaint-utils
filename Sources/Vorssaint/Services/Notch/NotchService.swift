@@ -2670,6 +2670,14 @@ final class NotchService: ObservableObject {
                                 symbol: muted ? "mic.slash.fill" : "mic.fill", mascot: muted ? .hush : .perk))
     }
 
+    /// The paste queue's "2 of 5". False sends it to the floating HUD, which
+    /// is also where it goes while the island is open or busy.
+    @discardableResult
+    func showPasteQueueProgress(_ counter: String, queue: String) -> Bool {
+        guard noticeCanPresent else { return false }
+        return show(NotchNotice(event: .clipboard, title: counter, detail: queue, symbol: "list.number"))
+    }
+
     /// A partial result is confirmed by the floating panel alone, so the
     /// notice left by the press before it must not contradict the warning.
     func retractMicrophoneNotice() {

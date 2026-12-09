@@ -213,6 +213,7 @@ struct ClipboardSettings: View {
             .pickerStyle(.segmented)
             Toggle(text.showSourceAppIconsInList, isOn: $showSourceAppIcons)
             ClipboardLibrarySettingsRows()
+            ClipboardPasteQueueSettingsRows(historyEnabled: enabled)
             Button {
                 ClipboardHistoryService.shared.showHistoryWindow()
             } label: {

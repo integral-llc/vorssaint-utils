@@ -133,6 +133,9 @@ struct GlobalShortcut: Equatable, Hashable {
                                                           modifiers: [.option])
     static let clipboardDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_V),
                                                  modifiers: [.control, .option, .command])
+    // G for "go next"; N already belongs to the scratchpad.
+    static let clipboardPasteNextDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_G),
+                                                          modifiers: [.control, .option, .command])
     static let soundOutputSwitcherDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_S),
                                                            modifiers: [.control, .option, .command])
     static let displayBrightnessDecreaseDefault = GlobalShortcut(
@@ -716,6 +719,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
     case switcherWindow
     case switcherAllWindows
     case clipboard
+    case clipboardPasteNext
     case soundOutputSwitcher
     case pastePlain
     case finderRename
@@ -758,6 +762,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .switcherWindow: return DefaultsKey.switcherWindowShortcut
         case .switcherAllWindows: return DefaultsKey.switcherAllWindowsShortcut
         case .clipboard: return DefaultsKey.clipboardHistoryShortcut
+        case .clipboardPasteNext: return DefaultsKey.clipboardPasteNextShortcut
         case .soundOutputSwitcher: return DefaultsKey.soundOutputSwitcherShortcut
         case .pastePlain: return DefaultsKey.pastePlainShortcut
         case .finderRename: return DefaultsKey.finderRenameShortcut
@@ -800,6 +805,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .switcherWindow: return .switcherWindowDefault
         case .switcherAllWindows: return .switcherAllWindowsDefault
         case .clipboard: return .clipboardDefault
+        case .clipboardPasteNext: return .clipboardPasteNextDefault
         case .soundOutputSwitcher: return .soundOutputSwitcherDefault
         case .pastePlain: return .pastePlainDefault
         case .finderRename: return .finderRenameDefault
@@ -879,6 +885,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .switcherWindow: return strings.switcherShortcutHintWindows
         case .switcherAllWindows: return FeatureStrings.switcherShortcuts(L10n.shared.language).allWindows
         case .clipboard: return FeatureStrings.clipboard(L10n.shared.language).title
+        case .clipboardPasteNext: return FeatureStrings.clipboardPasteQueue(L10n.shared.language).settingsPasteNext
         case .soundOutputSwitcher: return strings.soundOutputSwitcherTitle
         case .pastePlain: return strings.pastePlainName
         case .finderRename: return FeatureStrings.finderRename(L10n.shared.language).hubTitle
@@ -958,6 +965,9 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
             return [DefaultsKey.switcherEnabled, DefaultsKey.switcherAllWindowsShortcutEnabled]
         case .clipboard: return [DefaultsKey.clipboardHistoryEnabled,
                                  DefaultsKey.clipboardHistoryShortcutEnabled]
+        // Live only while a queue runs, but taken against the other shortcuts
+        // whenever history is on, so a clash is refused when it is recorded.
+        case .clipboardPasteNext: return [DefaultsKey.clipboardHistoryEnabled]
         case .soundOutputSwitcher: return [DefaultsKey.soundOutputSwitcherEnabled]
         case .pastePlain: return [DefaultsKey.pastePlainEnabled]
         case .finderRename: return [DefaultsKey.finderRenameEnabled]
@@ -1000,7 +1010,7 @@ enum GlobalShortcutRole: CaseIterable, Identifiable {
         case .keepAwake: return .keepAwake
         case .shelf: return .shelf
         case .switcher, .switcherWindow, .switcherAllWindows: return .switcher
-        case .clipboard: return .clipboardHistory
+        case .clipboard, .clipboardPasteNext: return .clipboardHistory
         case .soundOutputSwitcher: return .soundOutputSwitcher
         case .pastePlain: return .pastePlain
         case .finderRename: return .finderRename

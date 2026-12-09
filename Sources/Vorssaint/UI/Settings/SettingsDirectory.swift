@@ -525,6 +525,8 @@ enum SettingsDirectory {
                                                                 .settingsReadImageText,
                                                              FeatureStrings.clipboardCapture(language)
                                                                 .settingsAddScreenshots,
+                                                             FeatureStrings.clipboardPasteQueue(language)
+                                                                .settingsPasteNext,
                                                              FeatureStrings.clipboard(language).skipSensitive,
                                                              FeatureStrings.clipboard(language).pasteImageAsFile,
                                                              FeatureStrings.clipboard(language).autoClearEnable,

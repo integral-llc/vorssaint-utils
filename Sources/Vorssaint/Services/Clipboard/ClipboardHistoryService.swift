@@ -99,7 +99,7 @@ final class ClipboardHistoryService: ObservableObject {
     /// Keep at most one history write queued or executing, even after its
     /// caller timed out. A blocked provider cannot accumulate user actions.
     private var copyInFlight = false
-    private static let pasteboardTimeout: TimeInterval = 5
+    static let pasteboardTimeout: TimeInterval = 5
     private var panel: NSPanel?
     var historyWindow: NSWindow? { panel }
     private var panelResizeObserver: NSObjectProtocol?
@@ -130,11 +130,13 @@ final class ClipboardHistoryService: ObservableObject {
     private var libraryChoicesObservation: AnyCancellable?
     private(set) lazy var imageTextIndex = makeImageTextIndex()
     private var imageTextObservation: AnyCancellable?
+    private(set) lazy var pasteQueue = ClipboardPasteQueueService(history: self)
 
     private init() {
         load()
         libraryChoicesObservation = observeLibraryChoices()
         imageTextObservation = observeEntriesForImageText()
+        pasteQueue.recordSelectionOrder()
     }
 
     func syncWithPreferences() {
@@ -142,9 +144,11 @@ final class ClipboardHistoryService: ObservableObject {
            UserDefaults.standard.bool(forKey: DefaultsKey.clipboardHistoryEnabled) {
             start()
             syncHotkey()
+            pasteQueue.syncHotkey()
         } else {
             stop()
             unregisterHotkey()
+            pasteQueue.end(.historyOff)
         }
     }
 
@@ -709,7 +713,10 @@ final class ClipboardHistoryService: ObservableObject {
         copyQuickEntries([entry])
     }
 
-    func copyQuickEntries(_ selectedEntries: [ClipboardHistoryEntry]) {
+    /// `didFinish` is called exactly once, on the main thread, once the paste
+    /// has gone out or is known not to; the paste queue learns from it.
+    func copyQuickEntries(_ selectedEntries: [ClipboardHistoryEntry],
+                          didFinish: ((ClipboardPasteOutcome) -> Void)? = nil) {
         let target = pasteTargetApp
         let presentation = quickWindowPresentationID
         hideHistoryWindow()
@@ -717,9 +724,18 @@ final class ClipboardHistoryService: ObservableObject {
         copyRecordingChangeCount(selectedEntries) { [weak self] changeCount in
             guard let changeCount else {
                 NSSound.beep()
+                // A busy or timed out lane says nothing about the clip, so it
+                // stays next; only content that cannot be written is used up.
+                let unwritable = selectedEntries.isEmpty || Self.plannedWrite(for: selectedEntries) == nil
+                didFinish?(unwritable ? .writeFailed : .notPasted)
                 return
             }
-            self?.pasteIntoPreviousApp(target, presentation: presentation, changeCount: changeCount)
+            guard let self else {
+                didFinish?(.notPasted)
+                return
+            }
+            self.pasteIntoPreviousApp(target, presentation: presentation, changeCount: changeCount,
+                                      didFinish: { didFinish?($0) })
         }
     }
 
@@ -1562,16 +1578,21 @@ final class ClipboardHistoryService: ObservableObject {
     /// says so the way Paste as Plain Text does (#186) instead of doing nothing.
     /// No target means the window opened over Vorssaint itself or an app
     /// without a Dock icon, where a pick is only a copy and stays silent.
-    private func pasteIntoPreviousApp(_ app: NSRunningApplication?, presentation: UUID, changeCount: Int) {
-        guard let app, presentation == quickWindowPresentationID else { return }
+    private func pasteIntoPreviousApp(_ app: NSRunningApplication?, presentation: UUID, changeCount: Int,
+                                      didFinish: @escaping (ClipboardPasteOutcome) -> Void = { _ in }) {
+        guard let app, presentation == quickWindowPresentationID else { return didFinish(.notPasted) }
         guard !app.isTerminated else {
             NSSound.beep()
-            return
+            return didFinish(.notPasted)
         }
         guard app.processIdentifier > 0, !anotherWindowHasKeys,
-              NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else { return }
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else {
+            return didFinish(.notPasted)
+        }
         app.activate(options: [])
-        guard ClipboardHistoryPasteTarget.acceptsSyntheticPaste(bundleID: app.bundleIdentifier) else { return }
+        guard ClipboardHistoryPasteTarget.acceptsSyntheticPaste(bundleID: app.bundleIdentifier) else {
+            return didFinish(.notPasted)
+        }
         guard AXIsProcessTrusted() else {
             if promptedForAccessibility {
                 NSSound.beep()
@@ -1579,14 +1600,19 @@ final class ClipboardHistoryService: ObservableObject {
                 promptedForAccessibility = true
                 Permissions.shared.requestAccessibility()
             }
-            return
+            return didFinish(.notPasted)
         }
         afterShelfLeaves { [weak self] in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
-                guard let self, self.pasteStillLands(in: app, presentation: presentation) else { return }
+                guard let self, self.pasteStillLands(in: app, presentation: presentation) else {
+                    return didFinish(.notPasted)
+                }
                 self.readPasteboardChangeCount { count in
-                    guard count == changeCount, self.pasteStillLands(in: app, presentation: presentation) else { return }
+                    guard count == changeCount, self.pasteStillLands(in: app, presentation: presentation) else {
+                        return didFinish(.notPasted)
+                    }
                     Self.postPasteShortcut(to: app.processIdentifier)
+                    didFinish(.pasted)
                 }
             }
         }

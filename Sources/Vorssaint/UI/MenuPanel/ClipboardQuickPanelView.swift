@@ -514,6 +514,7 @@ struct ClipboardQuickPanelView: View {
                        isSelected: context.selectedID == entry.id,
                        showsPreview: context.previewID == entry.id,
                        isBatchSelected: history.isQuickBatchSelected(entry),
+                       batchHasSeveral: history.quickBatchCount > 1,
                        canReorderEntries: canReorderEntries,
                        previewIsEditing: previewIsEditing,
                        presentationID: history.quickWindowPresentationID,
@@ -545,6 +546,11 @@ struct ClipboardQuickPanelView: View {
                     history.copySelectedQuickEntry()
                 }
                 .buttonStyle(.borderedProminent)
+                if history.quickBatchCount > 1 {
+                    Button(FeatureStrings.clipboardPasteQueue(l10n.language).pasteAsQueue) {
+                        history.pasteQueue.startFromSelection()
+                    }
+                }
                 Button(String(format: text.copySelectedFormat, history.quickBatchCount)) {
                     history.copySelectedQuickEntryOnly()
                 }
@@ -639,6 +645,9 @@ private struct QuickEntryView: View, Equatable {
     /// The shelf's Quick Look: the chosen card opens a large preview over itself.
     let showsPreview: Bool
     let isBatchSelected: Bool
+    /// Stored, not read from `history`: this view is Equatable and does not
+    /// observe it, so a live read would leave the context menu stale.
+    let batchHasSeveral: Bool
     let canReorderEntries: Bool
     let previewIsEditing: Bool
     let presentationID: UUID
@@ -674,6 +683,7 @@ private struct QuickEntryView: View, Equatable {
             && lhs.isSelected == rhs.isSelected
             && lhs.showsPreview == rhs.showsPreview
             && lhs.isBatchSelected == rhs.isBatchSelected
+            && lhs.batchHasSeveral == rhs.batchHasSeveral
             && lhs.canReorderEntries == rhs.canReorderEntries
             && lhs.previewIsEditing == rhs.previewIsEditing
             && lhs.presentationID == rhs.presentationID
@@ -1228,6 +1238,11 @@ private struct QuickEntryView: View, Equatable {
         if entry.richTextFile != nil {
             Button(FeatureStrings.clipboardCapture(l10n.language).pasteAsPlainText) {
                 history.pasteQuickEntriesAsPlainText([entry])
+            }
+        }
+        if isRow, batchHasSeveral, isBatchSelected {
+            Button(FeatureStrings.clipboardPasteQueue(l10n.language).pasteAsQueue) {
+                history.pasteQueue.startFromSelection()
             }
         }
         Button(text.copy) {

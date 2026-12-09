@@ -625,6 +625,7 @@ enum DefaultsKey {
     static let clipboardLibrarySidebar = "clipboardLibrarySidebar" // the list window's types, tags and apps sidebar
     static let clipboardLibraryDensity = "clipboardLibraryDensity" // rows | grid, how the list window lays out clips
     static let clipboardLibrarySort = "clipboardLibrarySort"       // recent | firstCopied | mostUsed | title
+    static let clipboardPasteNextShortcut = "clipboardPasteNextShortcut" // pastes the next clip of a paste queue
     static let clipboardHistoryWindowWidth = "clipboardHistoryWindowWidth" // the list window's chosen size
     static let clipboardHistoryWindowHeight = "clipboardHistoryWindowHeight"
     static let clipboardHistoryWindowX = "clipboardHistoryWindowX"
@@ -1937,6 +1938,7 @@ enum Defaults {
         DefaultsKey.clipboardLibrarySidebar: true,
         DefaultsKey.clipboardLibraryDensity: ClipboardLibraryDensity.rows.rawValue,
         DefaultsKey.clipboardLibrarySort: ClipboardLibrarySort.recent.rawValue,
+        DefaultsKey.clipboardPasteNextShortcut: GlobalShortcut.clipboardPasteNextDefault.storageValue,
         DefaultsKey.clipboardHistoryWindowWidth: 0.0,
         DefaultsKey.clipboardHistoryWindowHeight: 0.0,
         DefaultsKey.clipboardHistoryMenuBarPreview: false,
