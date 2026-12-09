@@ -99,6 +99,9 @@ enum ClipboardDragBridge {
         var otherImageData: Data?
         var webURLs: [URL] = []
         var texts: [String] = []
+        /// Spreadsheet cells offered as tabular text, which a copy weighs
+        /// before the picture of them that rides along.
+        var cellText: String?
         /// Every type the providers registered, so a drop can be refused for
         /// the concealed and transient marks exactly as a copy is.
         var typeIdentifiers: [String] = []
@@ -150,7 +153,7 @@ enum ClipboardDragBridge {
         var storableImage: (_ png: Data?, _ other: Data?) -> DroppedImage?
     }
 
-    /// Nil refuses the drop. Files, then a picture, then text decide the kind,
+    /// Nil refuses the drop. Files, then cells, then a picture, then text decide the kind,
     /// as a copy's richest content does; one that fails its rule is refused
     /// outright rather than stored as its textual leftovers (a dropped file's
     /// name must not become a text clip).
@@ -159,12 +162,28 @@ enum ClipboardDragBridge {
               !dropped.typeIdentifiers.contains(where: refusingTypeIdentifiers.contains) else { return nil }
         guard dropped.unreadableFiles == 0 else { return nil }
         if !dropped.fileURLs.isEmpty { return files(dropped.fileURLs, rules: rules) }
-        if dropped.pngData != nil || dropped.otherImageData != nil {
-            guard rules.keepsImagesFiles,
-                  let image = rules.storableImage(dropped.pngData, dropped.otherImageData) else { return nil }
-            return .image(image)
-        }
-        return text(from: dropped, rules: rules)
+        if let cells = dropped.cellText { return cellContent(cells, in: dropped, rules: rules) }
+        if dropped.pngData != nil || dropped.otherImageData != nil { return image(from: dropped, rules: rules) }
+        let web = dropped.webURLs.first { isWebURL($0) }?.absoluteString
+        // A link that is not a web link (mailto:, ftp:) is kept as its text,
+        // as a copy of it would.
+        return text(dropped.texts.first ?? dropped.webURLs.first?.absoluteString, webURL: web, rules: rules)
+    }
+
+    /// As a copy decides cells: they are the clip when they fit, and the
+    /// preview stands in only for cells too long to keep, and then only when
+    /// the cells would pass the sensitive filter themselves.
+    private static func cellContent(_ cells: String, in dropped: Dropped, rules: Rules) -> Content? {
+        if cells.count <= rules.maxCharacters { return text(cells, webURL: nil, rules: rules) }
+        let sensitive = ClipboardHistorySensitiveText.looksSensitive(cells.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !(rules.filtersSensitiveText && sensitive) else { return nil }
+        return image(from: dropped, rules: rules)
+    }
+
+    private static func image(from dropped: Dropped, rules: Rules) -> Content? {
+        guard rules.keepsImagesFiles,
+              let image = rules.storableImage(dropped.pngData, dropped.otherImageData) else { return nil }
+        return .image(image)
     }
 
     private static func files(_ urls: [URL], rules: Rules) -> Content? {
@@ -173,11 +192,7 @@ enum ClipboardDragBridge {
         return paths.count == urls.count ? .files(paths) : nil
     }
 
-    private static func text(from dropped: Dropped, rules: Rules) -> Content? {
-        let web = dropped.webURLs.first { isWebURL($0) }?.absoluteString
-        // A link that is not a web link (mailto:, ftp:) is kept as its text,
-        // as a copy of it would.
-        let plain = dropped.texts.first ?? dropped.webURLs.first?.absoluteString
+    private static func text(_ plain: String?, webURL web: String?, rules: Rules) -> Content? {
         guard let text = ClipboardHistoryPasteboardText.preferredText(webURLString: web, plainText: plain),
               !text.isEmpty, text.count <= rules.maxCharacters else { return nil }
         if rules.filtersSensitiveText, ClipboardHistorySensitiveText.looksSensitive(text) { return nil }

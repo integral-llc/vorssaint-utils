@@ -13,6 +13,7 @@ enum ClipboardDragBridgeTests {
         admission(suite)
         droppedContent(suite)
         captureRules(suite)
+        cells(suite)
         origin(suite)
         strings(suite)
     }
@@ -168,6 +169,31 @@ enum ClipboardDragBridgeTests {
                      && plain.dropped?.typeIdentifiers == [UTType.utf8PlainText.identifier],
                      "an unmarked text drop loads and is delivered on the main queue")
         fileLoading(suite)
+        cellLoading(suite)
+    }
+
+    /// A spreadsheet drag: tabular text and plain text beside a PNG preview.
+    private static func cellProvider(_ cells: String) -> NSItemProvider {
+        let provider = NSItemProvider()
+        let formats: [(String, Data)] = [(UTType.utf8TabSeparatedText.identifier, Data(cells.utf8)),
+                                         (UTType.utf8PlainText.identifier, Data(cells.utf8)),
+                                         (UTType.png.identifier, png)]
+        for (type, data) in formats {
+            provider.registerDataRepresentation(forTypeIdentifier: type, visibility: .all) { completion in
+                completion(data, nil)
+                return nil
+            }
+        }
+        return provider
+    }
+
+    private static func cellLoading(_ suite: TestSuite) {
+        let secret = "password: hunter2hunter2"
+        let dropped = delivered([cellProvider(secret)]).dropped
+        suite.expect(dropped?.cellText == secret && dropped?.pngData == png,
+                     "a dropped cell range reads its cells as well as its preview")
+        suite.expect(dropped.flatMap { ClipboardDragBridge.content(from: $0, rules: rules(filter: true)) } == nil,
+                     "a dropped cell range holding a credential saves neither its cells nor its preview")
     }
 
     /// A file item whose load finishes after `delay`, or fails when `url` is nil.
@@ -339,6 +365,30 @@ enum ClipboardDragBridgeTests {
                      && ClipboardDragBridge.content(from: .init(texts: [String(repeating: "a", count: 100)]),
                                                     rules: rules()) != nil,
                      "overlong text is refused")
+    }
+
+    /// Cells decide as a copy's do, whatever picture of them came along.
+    private static func cells(_ suite: TestSuite) {
+        let secret = "password: hunter2hunter2"
+        let sheet = ClipboardDragBridge.Dropped(pngData: png, texts: ["a\tb"], cellText: "a\tb")
+        suite.expect(ClipboardDragBridge.content(from: sheet, rules: rules()) == .text("a\tb"),
+                     "dropped cells that fit become a text clip, not their preview")
+        suite.expect(ClipboardDragBridge.content(from: .init(pngData: png, cellText: secret), rules: rules(filter: true)) == nil,
+                     "sensitive cells refuse the drop rather than fall back to their preview")
+        let long = String(repeating: "a", count: 101)
+        suite.expect(ClipboardDragBridge.content(from: .init(pngData: png, cellText: long), rules: rules())
+                        == .image(.init(data: png, width: 4, height: 2)),
+                     "cells too long to keep leave the preview as the clip")
+        let longSecret = secret + String(repeating: " x", count: 50)
+        suite.expect(ClipboardHistorySensitiveText.looksSensitive(longSecret)
+                     && ClipboardDragBridge.content(from: .init(pngData: png, cellText: longSecret),
+                                                    rules: rules(filter: true)) == nil,
+                     "the preview of overlong sensitive cells is refused with the filter on")
+        suite.expect(ClipboardDragBridge.content(from: .init(pngData: png, cellText: longSecret), rules: rules())
+                        == .image(.init(data: png, width: 4, height: 2)),
+                     "and kept with it off")
+        suite.expect(ClipboardDragBridge.content(from: .init(cellText: long), rules: rules()) == nil,
+                     "overlong cells with no preview add nothing")
     }
 
     private static func origin(_ suite: TestSuite) {

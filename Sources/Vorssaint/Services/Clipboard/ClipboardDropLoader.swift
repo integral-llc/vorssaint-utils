@@ -55,12 +55,31 @@ enum ClipboardDropLoader {
                     }
                     lock.lock(); files[index] = url; lock.unlock()
                 }
-            } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                return
+            }
+            // A spreadsheet's cells carry a picture of themselves; read both,
+            // so the cells decide as they do for a copy.
+            if provider.hasItemConformingToTypeIdentifier(UTType.tabSeparatedText.identifier) {
+                loadCells(provider, in: group)
+            }
+            if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                 loadImage(provider, in: group)
             } else if provider.canLoadObject(ofClass: URL.self) {
                 loadLink(provider, in: group)
             } else if provider.canLoadObject(ofClass: String.self) {
                 loadText(provider, in: group)
+            }
+        }
+
+        private func loadCells(_ provider: NSItemProvider, in group: DispatchGroup) {
+            let utf8 = provider.hasItemConformingToTypeIdentifier(UTType.utf8TabSeparatedText.identifier)
+            let identifier = (utf8 ? UTType.utf8TabSeparatedText : UTType.tabSeparatedText).identifier
+            group.enter()
+            _ = provider.loadDataRepresentation(forTypeIdentifier: identifier) { [self] data, _ in
+                defer { group.leave() }
+                guard let cells = data.flatMap({ String(data: $0, encoding: .utf8) }),
+                      cells.rangeOfCharacter(from: .whitespacesAndNewlines.inverted) != nil else { return }
+                update { $0.cellText = cells }
             }
         }
 
