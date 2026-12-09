@@ -12,6 +12,7 @@ enum ClipboardPasteQueueTests {
         clickOrder(suite)
         advancing(suite)
         peekAndCommit(suite)
+        deletedMidPaste(suite)
         failedWrites(suite)
         keyLoss(suite)
         escapeTiming(suite)
@@ -127,6 +128,31 @@ enum ClipboardPasteQueueTests {
         stale.queue.end(.escape)
         suite.expect(step.map { stale.queue.commit($0, in: list) } == false,
                      "a paste that finishes after the queue ended counts nothing")
+    }
+
+    /// The clip being pasted is deleted during the paste delay while another
+    /// waits: the keystroke is withdrawn and the next press pastes the other.
+    private static func deletedMidPaste(_ suite: TestSuite) {
+        let list = clips(3)
+        let ids = list.map(\.id)
+        let recorder = Recorder()
+        let queue = recorder.queue
+        queue.start([ids[0], ids[1]])
+        guard let step = queue.peek(in: list) else {
+            suite.expect(false, "the first clip is next")
+            return
+        }
+        suite.expect(queue.stillWants(step, in: list), "a clip still in history and next is still wanted")
+        let afterDelete = list.filter { $0.id != ids[0] }
+        queue.reconcile(with: afterDelete)
+        suite.expect(queue.isActive && !queue.stillWants(step, in: afterDelete),
+                     "a clip deleted mid-paste is no longer wanted, though another keeps the queue going")
+        suite.expect(queue.peek(in: afterDelete)?.entry.id == ids[1],
+                     "the clip still waiting is next")
+        queue.end(.escape)
+        suite.expect(!queue.stillWants(step, in: list), "an ended queue wants nothing")
+        queue.start([ids[1], ids[2]])
+        suite.expect(!queue.stillWants(step, in: list), "a queue started since does not want the old clip")
     }
 
     private static func failedWrites(_ suite: TestSuite) {

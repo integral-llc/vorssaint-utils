@@ -130,10 +130,14 @@ final class ClipboardPasteQueueService {
             if self?.pasteInFlight == token { self?.pasteInFlight = nil }
         }
         // A queue that ends during the paste delay (Esc, a lock) clears the
-        // token, and the clip it already wrote stays on the clipboard unpasted.
+        // token, and a clip deleted meanwhile leaves history; either way the
+        // clip already written stays on the clipboard unpasted.
         history.copyQuickEntries([step.entry], didFinish: { [weak self] outcome in
             self?.pasteFinished(step, outcome: outcome, token: token)
-        }, stillWanted: { [weak self] in self?.pasteInFlight == token })
+        }, stillWanted: { [weak self] in
+            guard let self, self.pasteInFlight == token else { return false }
+            return self.queue.stillWants(step, in: self.history.entries)
+        })
     }
 
     private func pasteFinished(_ step: ClipboardPasteQueue.Step, outcome: ClipboardPasteOutcome, token: UUID) {

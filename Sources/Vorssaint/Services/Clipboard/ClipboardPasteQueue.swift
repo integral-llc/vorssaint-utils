@@ -126,6 +126,14 @@ final class ClipboardPasteQueue {
         finishIfExhausted(entries, reason: .entriesGone)
     }
 
+    /// Whether `step` is still worth pasting: the queue still has it ahead
+    /// and history still holds it. Asked again just before the keystroke, as
+    /// the clip can be deleted while the paste waits.
+    func stillWants(_ step: Step, in entries: [ClipboardHistoryEntry]) -> Bool {
+        guard isActive, ids[cursor...].contains(step.entry.id) else { return false }
+        return entries.contains { $0.id == step.entry.id }
+    }
+
     /// Hands out and uses up the next clip in one go, for callers that need no
     /// confirmation.
     func next(in entries: [ClipboardHistoryEntry]) -> Step? {

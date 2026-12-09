@@ -2279,7 +2279,8 @@ enum ClipboardFeatureTests {
                      "a paste its caller withdrew during the delay sends no Command-V, found \(withdrawn.events)")
         let queue = (try? String(contentsOfFile: "Sources/Vorssaint/Services/Clipboard/ClipboardHistoryService+PasteQueue.swift",
                                  encoding: .utf8)) ?? ""
-        suite.expect(queue.contains("stillWanted: { [weak self] in self?.pasteInFlight == token }")
+        suite.expect(queue.contains("guard let self, self.pasteInFlight == token else { return false }")
+                     && queue.contains("return self.queue.stillWants(step, in: self.history.entries)")
                      && queue.contains("pasteInFlight = nil\n        let text = FeatureStrings.clipboardPasteQueue"),
                      "a queue that ends mid-paste withdraws the paste it started")
     }
