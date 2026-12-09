@@ -439,12 +439,13 @@ final class ClipboardHistoryService: ObservableObject {
         return true
     }
 
-    /// Deletes only the unpinned entries the confirmation counted, as they
+    /// Deletes only the unkept entries the confirmation counted, as they
     /// were then, so a copy that lands while it is open survives, even one
     /// that copies a counted entry again, and the count shown is the count
-    /// removed.
+    /// removed. Tagged entries are kept like pinned ones, even one tagged
+    /// while the confirmation is open.
     func clearRecent(_ confirmed: [UUID: Date]) {
-        entries.removeAll { !$0.isPinned && confirmed[$0.id] == $0.copiedAt }
+        entries.removeAll { !$0.isKept && confirmed[$0.id] == $0.copiedAt }
         pruneQuickBatchSelection()
         save()
     }
@@ -469,10 +470,11 @@ final class ClipboardHistoryService: ObservableObject {
         entries.filter { !$0.isPinned }
     }
 
-    /// What a "Clear unpinned" confirmation counts: each unpinned entry and
-    /// when it was last copied.
+    /// What a "Clear unpinned" confirmation counts: each entry neither pinned
+    /// nor tagged, and when it was last copied.
     var recentEntriesSnapshot: [UUID: Date] {
-        Dictionary(recentEntries.map { ($0.id, $0.copiedAt) }, uniquingKeysWith: { first, _ in first })
+        Dictionary(entries.lazy.filter { !$0.isKept }.map { ($0.id, $0.copiedAt) },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     var filteredQuickEntries: [ClipboardHistoryEntry] {

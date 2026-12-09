@@ -2465,6 +2465,23 @@ enum ClipboardPreviewContract {
         suite.expect(confirmed.count == 2 && service.entries.map(\.id) == [recopied.id],
                      "an entry copied again while the confirmation is open survives the clear")
 
+        var tagged = ClipboardHistoryEntry(text: "Tagged, so kept")
+        tagged.tagIDs = [UUID()]
+        let plain = ClipboardHistoryEntry(text: "Neither pinned nor tagged")
+        let taggedLater = ClipboardHistoryEntry(text: "Tagged while the confirmation was open")
+        service.setEntries([tagged, plain, taggedLater])
+        let clearable = service.recentEntriesSnapshot
+        var nowTagged = taggedLater
+        nowTagged.tagIDs = [UUID()]
+        service.setEntries([tagged, plain, nowTagged])
+        service.clearRecent(clearable.merging([tagged.id: tagged.copiedAt]) { first, _ in first })
+        suite.expect(Set(clearable.keys) == [plain.id, taggedLater.id],
+                     "the clear confirmation counts neither pinned nor tagged items")
+        suite.expect(service.entries.map(\.id) == [tagged.id, nowTagged.id],
+                     "clearing keeps tagged items, even one tagged while the confirmation was open")
+        suite.expect(ClipboardFeatureStrings.enUS.clearRecentConfirmMessage.contains("tagged"),
+                     "the clear confirmation says tagged items stay")
+
         var pinnedItem = ClipboardHistoryEntry(text: "Candidate Alpha")
         pinnedItem.pinnedAt = Date()
         let recentItem = ClipboardHistoryEntry(text: "Candidate Beta")
