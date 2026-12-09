@@ -127,6 +127,8 @@ enum ClipboardAccessibilityTests {
                      && tile.contains("compactMap(store.list.tag)"),
                      "a renamed tag reaches the grid tile's spoken label")
         suite.expect(tile.contains("shortcut: shortcutLabel"), "the grid tile speaks its shortcut")
+        suite.expect(tile.contains(".accessibilityAddTraits(isBatchSelected ? .isSelected : [])"),
+                     "a grid tile in the paste batch reads as selected, apart from keyboard focus")
         let toolbar = source("UI/MenuPanel/ClipboardLibraryToolbar.swift")
         suite.expect(toolbar.contains(".accessibilityValue(ClipboardLibraryAccessibility.densityValue(")
                      && toolbar.contains(".accessibilityHint(ClipboardLibraryAccessibility.densityHint("),

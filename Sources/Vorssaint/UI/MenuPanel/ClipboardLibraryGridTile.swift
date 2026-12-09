@@ -36,6 +36,9 @@ struct ClipboardLibraryGridTile: View {
         .overlay(shape.strokeBorder(borderColor, lineWidth: isSelected || isBatchSelected ? 2 : 0))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
+        // Batch membership is only a border here; a row has its own toggle
+        // button, a tile has nothing else that says it.
+        .accessibilityAddTraits(isBatchSelected ? .isSelected : [])
     }
 
     private var accessibilityText: String {
