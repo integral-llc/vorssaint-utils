@@ -83,6 +83,8 @@ struct ClipboardQuickPanelView: View {
         .clipShape(RoundedRectangle(cornerRadius: layout == .cards ? Self.shelfCornerRadius : 0,
                                     style: .continuous))
         .ignoresSafeArea(.container, edges: .top)
+        .clipboardDropTarget(enabled: history.isRunning,
+                             hint: FeatureStrings.clipboardDrag(l10n.language).dropHint)
         .onAppear {
             previewSelection.select(history.selectedQuickEntryID)
             DispatchQueue.main.async { searchFocused = true }
@@ -731,6 +733,7 @@ private struct QuickEntryView: View, Equatable {
                 .frame(width: 520, height: 420)
         }
         .onTapGesture { activate(entry) }
+        .clipboardDragSource(entry, hint: FeatureStrings.clipboardDrag(language).dragHint)
     }
 
     private var tile: some View {
@@ -1520,6 +1523,7 @@ enum ClipboardCardAppearance {
             return entry.richTextFile == nil ? text.cardKindText
                 : FeatureStrings.clipboardLibraryView(language).richText
         case .image:
+            if entry.origin == .dropped { return FeatureStrings.clipboardDrag(language).dropped }
             return entry.origin == .screenshot ? FeatureStrings.clipboardCapture(language).screenshot
                 : text.imageEntryLabel
         case .files:

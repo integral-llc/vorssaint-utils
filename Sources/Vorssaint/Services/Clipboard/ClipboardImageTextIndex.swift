@@ -68,6 +68,8 @@ struct ClipboardImageText: Codable, Equatable {
 /// value from a newer version reads as absent.
 enum ClipboardClipOrigin: String, Codable {
     case screenshot
+    /// Dropped onto a history surface rather than copied.
+    case dropped
 }
 
 /// Reads picture clips one at a time, newest first, on a background queue,

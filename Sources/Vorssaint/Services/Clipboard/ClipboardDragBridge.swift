@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Vorssaint
+
+import AppKit
+import UniformTypeIdentifiers
+
+/// The pure half of dragging clips out of history and dropping things in.
+/// Out: the drag is built from the same `ClipboardHistoryWrite` a paste
+/// writes, so a drag and a paste never disagree. In: dropped items pass the
+/// capture rules a copy does, with the preference values injected.
+enum ClipboardDragBridge {
+    /// Marks a drag that started in a history surface, so dropping a clip back
+    /// onto the history does not add it a second time.
+    static let internalMarkerType = "com.vorssaint.clipboard-history-clip"
+
+    // MARK: Out
+
+    /// What a drag carries, by format. Absent formats are not offered.
+    struct Payload: Equatable {
+        var plain: String?
+        var rtf: Data?
+        var rtfd: Data?
+        var html: Data?
+        var png: Data?
+        var tiff: Data?
+        var fileURLs: [URL] = []
+
+        var isEmpty: Bool {
+            plain == nil && rtf == nil && rtfd == nil && html == nil && png == nil && tiff == nil
+                && fileURLs.isEmpty
+        }
+    }
+
+    static func payload(for write: ClipboardHistoryWrite) -> Payload {
+        switch write {
+        case let .text(text):
+            return Payload(plain: text)
+        case let .image(png, tiff):
+            return Payload(png: png, tiff: tiff)
+        case let .files(urls):
+            return Payload(fileURLs: urls.map { $0 as URL })
+        case let .rich(rich, plain):
+            let range = NSRange(location: 0, length: rich.length)
+            let rtfd = try? rich.data(from: range,
+                                      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtfd])
+            return Payload(plain: plain.isEmpty ? nil : plain, rtfd: rtfd)
+        case let .formatted(plain, rtf, html):
+            return Payload(plain: plain, rtf: rtf, html: html)
+        }
+    }
+
+    /// One pasteboard item per file, for an AppKit drag session: several files
+    /// cannot ride one item provider, so a files clip is dragged that way. The
+    /// URL itself, not the file, so Finder copies the original; the marker
+    /// keeps history from taking its own clip back.
+    static func fileItems(for urls: [URL]) -> [NSPasteboardItem] {
+        urls.map { url in
+            let item = NSPasteboardItem()
+            item.setData(Data(url.absoluteString.utf8), forType: NSPasteboard.PasteboardType(UTType.fileURL.identifier))
+            item.setData(Data(), forType: NSPasteboard.PasteboardType(internalMarkerType))
+            return item
+        }
+    }
+
+    /// Nil when there is nothing to carry. Formats are registered richest
+    /// first, since a receiver takes the first one it understands. File
+    /// clips never come through here: they drag as `fileItems`.
+    static func itemProvider(for payload: Payload) -> NSItemProvider? {
+        guard !payload.isEmpty, payload.fileURLs.isEmpty else { return nil }
+        let provider = NSItemProvider()
+        register(payload.rtfd, as: UTType.rtfd.identifier, in: provider)
+        register(payload.rtf, as: UTType.rtf.identifier, in: provider)
+        register(payload.html, as: UTType.html.identifier, in: provider)
+        register(payload.png, as: UTType.png.identifier, in: provider)
+        register(payload.tiff, as: UTType.tiff.identifier, in: provider)
+        register(payload.plain?.data(using: .utf8), as: UTType.utf8PlainText.identifier, in: provider)
+        register(Data(), as: internalMarkerType, in: provider)
+        return provider
+    }
+
+    private static func register(_ data: Data?, as identifier: String, in provider: NSItemProvider) {
+        guard let data else { return }
+        provider.registerDataRepresentation(forTypeIdentifier: identifier, visibility: .all) { completion in
+            completion(data, nil)
+            return nil
+        }
+    }
+
+    // MARK: In
+
+    /// Everything the providers of one drop held, by kind.
+    struct Dropped: Equatable {
+        var fileURLs: [URL] = []
+        var pngData: Data?
+        var otherImageData: Data?
+        var webURLs: [URL] = []
+        var texts: [String] = []
+        /// Every type the providers registered, so a drop can be refused for
+        /// the concealed mark exactly as a copy is.
+        var typeIdentifiers: [String] = []
+    }
+
+    /// Whether a drag carrying `typeIdentifiers` may land on a history surface.
+    /// Its own clips never do.
+    static func admitsDrop(_ typeIdentifiers: [String]) -> Bool {
+        guard !typeIdentifiers.contains(internalMarkerType) else { return false }
+        let types = typeIdentifiers.compactMap { UTType($0) }
+        return types.contains { type in dropTypes.contains { type.conforms(to: $0) } }
+    }
+
+    static let dropTypes: [UTType] = [.fileURL, .image, .url, .plainText]
+
+    struct DroppedImage: Equatable {
+        let data: Data
+        let width: Int
+        let height: Int
+    }
+
+    enum Content: Equatable {
+        case text(String)
+        case image(DroppedImage)
+        case files([String])
+    }
+
+    /// The capture preferences and limits a copy faces, as values.
+    struct Rules {
+        var historyEnabled: Bool
+        var keepsImagesFiles: Bool
+        var filtersSensitiveText: Bool
+        var maxCharacters: Int
+        var maxFiles: Int
+        var storableImage: (_ png: Data?, _ other: Data?) -> DroppedImage?
+    }
+
+    /// Nil refuses the drop. Files, then a picture, then text decide the kind,
+    /// as a copy's richest content does; one that fails its rule is refused
+    /// outright rather than stored as its textual leftovers (a dropped file's
+    /// name must not become a text clip).
+    static func content(from dropped: Dropped, rules: Rules) -> Content? {
+        guard rules.historyEnabled,
+              !ClipboardHistorySensitiveText.isConcealed(dropped.typeIdentifiers) else { return nil }
+        if !dropped.fileURLs.isEmpty { return files(dropped.fileURLs, rules: rules) }
+        if dropped.pngData != nil || dropped.otherImageData != nil {
+            guard rules.keepsImagesFiles,
+                  let image = rules.storableImage(dropped.pngData, dropped.otherImageData) else { return nil }
+            return .image(image)
+        }
+        return text(from: dropped, rules: rules)
+    }
+
+    private static func files(_ urls: [URL], rules: Rules) -> Content? {
+        guard rules.keepsImagesFiles, urls.count <= rules.maxFiles else { return nil }
+        let paths = urls.filter(\.isFileURL).map { $0.standardizedFileURL.path }
+        return paths.count == urls.count ? .files(paths) : nil
+    }
+
+    private static func text(from dropped: Dropped, rules: Rules) -> Content? {
+        let web = dropped.webURLs.first { isWebURL($0) }?.absoluteString
+        // A link that is not a web link (mailto:, ftp:) is kept as its text,
+        // as a copy of it would.
+        let plain = dropped.texts.first ?? dropped.webURLs.first?.absoluteString
+        guard let text = ClipboardHistoryPasteboardText.preferredText(webURLString: web, plainText: plain),
+              !text.isEmpty, text.count <= rules.maxCharacters else { return nil }
+        if rules.filtersSensitiveText, ClipboardHistorySensitiveText.looksSensitive(text) { return nil }
+        return .text(text)
+    }
+
+    static func isWebURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return (scheme == "http" || scheme == "https") && url.host != nil
+    }
+}

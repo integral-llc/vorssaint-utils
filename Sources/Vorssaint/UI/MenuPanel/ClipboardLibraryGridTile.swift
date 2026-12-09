@@ -104,6 +104,7 @@ struct ClipboardLibraryGridTile: View {
     private var kindLabel: String {
         switch entry.kind {
         case .image:
+            if entry.origin == .dropped { return FeatureStrings.clipboardDrag(L10n.shared.language).dropped }
             return entry.origin == .screenshot
                 ? FeatureStrings.clipboardCapture(L10n.shared.language).screenshot : text.imageEntryLabel
         case .files: return entry.filePaths.count == 1 ? (entry.fileNames.first ?? entry.preview) : entry.preview

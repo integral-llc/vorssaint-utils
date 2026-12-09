@@ -64,7 +64,7 @@ enum ClipboardImageTextTests {
         suite.expect(!plain.contains("imageText") && !plain.contains("origin"),
                      "an unread copied picture saves as older versions wrote it")
         let future = try? JSONDecoder().decode([ClipboardHistoryEntry].self, from: Data(#"""
-            [{"text":"","kind":"image","imageFile":"x.png","origin":"dropped","imageText":{"bad":1}}]
+            [{"text":"","kind":"image","imageFile":"x.png","origin":"teleported","imageText":{"bad":1}}]
             """#.utf8))
         suite.expect(future?.first.map { $0.origin == nil && $0.imageText == nil } == true,
                      "an unknown marker or a damaged read decodes as absent, keeping the clip")

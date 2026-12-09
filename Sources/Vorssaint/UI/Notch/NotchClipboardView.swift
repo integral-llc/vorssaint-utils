@@ -28,6 +28,10 @@ struct NotchClipboardView: View {
     /// opens it, and so does typing. Hidden, it keeps the focus.
     @State private var searchOpen = false
     @AppStorage(DefaultsKey.notchClipboardCardSize) private var cardSize = NotchClipboardCardSize.comfortable.rawValue
+    /// Read only so a Shelf toggle re-renders the page; the drop target asks
+    /// `NotchSupport.shelfTakesFileDrops()` for the answer.
+    @AppStorage(DefaultsKey.shelfEnabled) private var shelfEnabled = false
+    @AppStorage(AppFeature.shelf.availabilityKey) private var shelfAvailable = false
     /// The entry under the pointer, and the one it has rested on long enough to open.
     @State private var hoveredID: UUID?
     @State private var expandedID: UUID?
@@ -110,6 +114,11 @@ struct NotchClipboardView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // While the canvas takes file drops for the Shelf this page registers no
+        // target: a SwiftUI target would answer every drag and AppKit would not
+        // pass it on to the canvas.
+        .clipboardDropTarget(enabled: enabled && !preview && !NotchSupport.shelfTakesFileDrops(),
+                             hint: FeatureStrings.clipboardDrag(l10n.language).dropHint)
         // The magnifier and the history's own actions sit in the island's top
         // row, so the cards start at the top of the page.
         .notchBand(leading: {
@@ -239,6 +248,7 @@ struct NotchClipboardView: View {
         // One region for the row and the entry open over it, drawn above the rows it covers.
         .onHover { hover(entry, $0) }
         .zIndex(open ? 1 : 0)
+        .clipboardDragSource(entry, hint: FeatureStrings.clipboardDrag(l10n.language).dragHint)
     }
 
     /// The open entry, from its row's top and moved only as far as it takes

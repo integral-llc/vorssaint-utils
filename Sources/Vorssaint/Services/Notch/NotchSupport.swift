@@ -2120,6 +2120,15 @@ enum NotchSupport {
         isEnabled(in: defaults) && modules(in: defaults).contains(.files)
     }
 
+    /// The pasteboard-independent part of whether the island canvas takes file
+    /// drops for the Shelf. The clipboard page reads the same answer so it
+    /// registers no drop target of its own while the canvas is the destination.
+    static func shelfTakesFileDrops(in defaults: UserDefaults = .standard) -> Bool {
+        modules(in: defaults).contains(.files)
+            && AppFeature.shelf.isAvailable(in: defaults)
+            && defaults.bool(forKey: DefaultsKey.shelfEnabled)
+    }
+
     static func routesShelf(in defaults: UserDefaults = .standard) -> Bool {
         showsFiles(in: defaults) && defaults.bool(forKey: DefaultsKey.notchShelf)
     }

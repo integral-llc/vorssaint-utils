@@ -587,6 +587,8 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Clipboard/ClipboardClipShortcuts.swift
         Sources/Vorssaint/Services/Clipboard/ClipboardClipShortcutReconcileDriver.swift
         Sources/Vorssaint/Core/ClipboardClipShortcutStrings.swift
+        Sources/Vorssaint/Services/Clipboard/ClipboardDragBridge.swift
+        Sources/Vorssaint/Core/ClipboardDragStrings.swift
         Sources/Vorssaint/Services/QuickTools/BarcodeDetector.swift
         Sources/Vorssaint/Services/ThumbnailCache.swift
         Sources/Vorssaint/Core/ColorValue.swift

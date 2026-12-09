@@ -225,7 +225,8 @@ final class ClipboardHistoryService: ObservableObject {
     /// intact. Resolving on the caller's thread also keeps the AppKit work a
     /// write may need — RTFD attachments, TIFF rendering — on the main thread
     /// it has always run on; only the pasteboard calls move to the lane.
-    private static func plannedWrite(for list: [ClipboardHistoryEntry])
+    /// Also what a drag out of history carries: it reads, never writes.
+    static func plannedWrite(for list: [ClipboardHistoryEntry])
         -> ClipboardHistoryWrite? {
         if list.count == 1, let entry = list.first {
             switch entry.kind {
@@ -1068,6 +1069,34 @@ final class ClipboardHistoryService: ObservableObject {
         return isNew ? entries.first { $0.kind == .image && $0.imageHash == hash }?.id : nil
     }
 
+    /// Something dropped onto a history surface, through the same rules a copy
+    /// faces. Not a pasteboard copy: nothing is announced and the menu bar
+    /// preview is left alone. Main thread. False when a rule refused it.
+    @discardableResult
+    func addDropped(_ dropped: ClipboardDragBridge.Dropped) -> Bool {
+        let defaults = UserDefaults.standard
+        let rules = ClipboardDragBridge.Rules(
+            historyEnabled: isRunning,
+            keepsImagesFiles: defaults.bool(forKey: DefaultsKey.clipboardHistoryIncludeImagesFiles),
+            filtersSensitiveText: defaults.bool(forKey: DefaultsKey.clipboardHistoryFilterSensitiveText),
+            maxCharacters: ClipboardHistoryEditing.maxCharacters,
+            maxFiles: Self.maxCopiedFiles,
+            storableImage: { png, other in
+                Self.storableImage(png: png, other: other).map {
+                    ClipboardDragBridge.DroppedImage(data: $0.data, width: $0.width, height: $0.height)
+                }
+            })
+        guard let content = ClipboardDragBridge.content(from: dropped, rules: rules) else { return false }
+        // A saved clip keeps the app it came from when the same thing is dropped again.
+        switch content {
+        case .text(let text): promote(text, source: nil, keepsSource: true, origin: .dropped)
+        case .image(let image):
+            promoteImage((image.data, image.width, image.height), source: nil, keepsSource: true, origin: .dropped)
+        case .files(let paths): promoteFiles(paths, source: nil, keepsSource: true, origin: .dropped)
+        }
+        return true
+    }
+
     private func promoteImage(_ image: (data: Data, width: Int, height: Int), source: String?,
                               keepsSource: Bool, origin: ClipboardClipOrigin? = nil) {
         let hash = Self.sha256Hex(image.data)
@@ -1091,13 +1120,17 @@ final class ClipboardHistoryService: ObservableObject {
         save()
     }
 
-    private func promoteFiles(_ paths: [String], source: String?, keepsSource: Bool) {
+    private func promoteFiles(_ paths: [String], source: String?, keepsSource: Bool,
+                              origin: ClipboardClipOrigin? = nil) {
         let existing = entries.first(where: { $0.kind == .files && $0.filePaths == paths })
         entries.removeAll { $0.kind == .files && $0.filePaths == paths }
         if let existing {
-            insertPromoted(existing.recopied(), source: keepsSource ? existing.sourceBundleID : source)
+            insertPromoted(existing.recopied(), source: keepsSource ? existing.sourceBundleID : source,
+                           isPasteboardCopy: origin == nil)
         } else {
-            insertPromoted(ClipboardHistoryEntry(text: "", kind: .files, filePaths: paths), source: source)
+            var entry = ClipboardHistoryEntry(text: "", kind: .files, filePaths: paths)
+            entry.origin = origin
+            insertPromoted(entry, source: source, isPasteboardCopy: origin == nil)
         }
         normalizeEntryOrder()
         trimToLimit()
@@ -1129,7 +1162,8 @@ final class ClipboardHistoryService: ObservableObject {
         return (scheme == "http" || scheme == "https") && url.host != nil
     }
 
-    private func promote(_ text: String, rich: ClipboardRichTextPayload? = nil, source: String?, keepsSource: Bool) {
+    private func promote(_ text: String, rich: ClipboardRichTextPayload? = nil, source: String?, keepsSource: Bool,
+                         origin: ClipboardClipOrigin? = nil) {
         guard text.count <= ClipboardHistoryEditing.maxCharacters else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -1140,9 +1174,14 @@ final class ClipboardHistoryService: ObservableObject {
 
         let existing = entries.first(where: { $0.kind == .text && $0.text == text })
         entries.removeAll { $0.kind == .text && $0.text == text }
-        let copied = ClipboardRichText.recopied(existing, text: text, rich: rich, among: entries,
+        var copied = ClipboardRichText.recopied(existing, text: text, rich: rich, among: entries,
                                                 byteLimit: encodedHistoryByteLimit)
-        insertPromoted(copied, source: keepsSource ? existing.map(\.sourceBundleID) ?? source : source)
+        if origin != nil {
+            // A drop carries no formatting, so it must not strip a saved clip's.
+            if let existing { copied.richTextFile = existing.richTextFile } else { copied.origin = origin }
+        }
+        insertPromoted(copied, source: keepsSource ? existing.map(\.sourceBundleID) ?? source : source,
+                       isPasteboardCopy: origin == nil)
         normalizeEntryOrder()
         trimToLimit()
         save()

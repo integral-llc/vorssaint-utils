@@ -2465,10 +2465,8 @@ final class NotchService: ObservableObject {
     func canAcceptFileDrop(_ pasteboard: NSPasteboard) -> Bool {
         // Leave file drags to the open media card as they cross the island's
         // edge. The Files page keeps its own Shelf / Optimize destination.
-        acceptsUserInteraction && captureControls == nil && modules.contains(.files)
+        acceptsUserInteraction && captureControls == nil && NotchSupport.shelfTakesFileDrops()
             && !(directMediaDropWorkspace != nil && pasteboard.types?.contains(.fileURL) == true)
-            && AppFeature.shelf.isAvailable
-            && UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled)
     }
 
     func beginFileDrop(_ pasteboard: NSPasteboard) {

@@ -17,6 +17,10 @@ enum ShelfDropRoutingContract {
         static func isEnabled() -> Bool { enabled }
         static func modules() -> [NotchModule] { visibleModules }
         static func showsFiles() -> Bool { isEnabled() && modules().contains(.files) }
+        static func shelfTakesFileDrops() -> Bool {
+            modules().contains(.files) && AppFeature.shelf.isAvailable
+                && UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled)
+        }
     }
     enum UserDefaults {
         static var standard = Store()
@@ -154,6 +158,7 @@ enum ShelfDropRoutingTests {
             }
         }
         for revoked in 0..<5 {
+            Context.NotchSupport.visibleModules = [.files]
             Context.AppFeature.shelf.isAvailable = true
             Context.UserDefaults.standard.enabled = true
             Context.ShelfService.shared = Context.ShelfService()
@@ -168,7 +173,7 @@ enum ShelfDropRoutingTests {
             switch revoked {
             case 0: Context.AppFeature.shelf.isAvailable = false
             case 1: Context.UserDefaults.standard.enabled = false
-            case 2: notch.modules = []
+            case 2: Context.NotchSupport.visibleModules = []
             case 3: notch.acceptsUserInteraction = false
             default: notch.captureControls = 1
             }
@@ -177,6 +182,7 @@ enum ShelfDropRoutingTests {
         }
         Context.AppFeature.shelf.isAvailable = true
         Context.UserDefaults.standard.enabled = true
+        Context.NotchSupport.visibleModules = [.files]
         mediaDrops(suite)
     }
 
