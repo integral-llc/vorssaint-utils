@@ -1129,7 +1129,6 @@ final class ClipboardHistoryService: ObservableObject {
     private func insertPromoted(_ entry: ClipboardHistoryEntry, source: String?) {
         var entry = entry
         entry.sourceBundleID = source
-        if entry.firstCopiedAt == nil { entry.firstCopiedAt = entry.copiedAt }
         if entry.isPinned {
             entries.insert(entry, at: 0)
         } else {

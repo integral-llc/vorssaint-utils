@@ -48,9 +48,10 @@ enum ClipboardLibraryTests {
                      && decoded[0].sourceBundleID == "com.apple.mail" && decoded[0].text == "pinned",
                      "pins, notes and source apps survive the upgrade")
         suite.expect(decoded[1].kind == .files && decoded[1].filePaths == ["/tmp/a.txt"], "file clips survive")
-        suite.expect(decoded.allSatisfy { $0.title == nil && $0.tagIDs.isEmpty && $0.useCount == 0
-                                         && $0.firstCopiedAt == nil },
+        suite.expect(decoded.allSatisfy { $0.title == nil && $0.tagIDs.isEmpty && $0.useCount == 0 },
                      "library fields read as absent from an old file")
+        suite.expect(decoded.allSatisfy { $0.firstCopiedAt == $0.copiedAt },
+                     "a clip from an old file takes its copy date as its first copy date when read")
 
         let reencoded = (try? JSONEncoder().encode(decoded)).map { String(decoding: $0, as: UTF8.self) } ?? ""
         suite.expect(!reencoded.contains("tagIDs") && !reencoded.contains("useCount") && !reencoded.contains("title"),
@@ -78,10 +79,49 @@ enum ClipboardLibraryTests {
         suite.expect(malformed?.map(\.text) == ["a", "b"] && malformed?.first?.isKept == false,
                      "a malformed library field reads as absent instead of emptying the whole history")
         partlyDamagedTags(suite)
+        firstCopiedSurvivesReuse(suite)
     }
 
     /// One bad id among a clip's tags: the valid ones still keep an expired
     /// clip through the launch trim and the save after it.
+    /// Reusing, unpinning or untagging a clip moves its copy date; First
+    /// Copied must not move with it, for clips from before the field existed
+    /// as much as for new ones.
+    private static func firstCopiedSurvivesReuse(_ suite: TestSuite) {
+        let legacy = #"[{"id":"6F0C1B7A-1C2D-4E5F-8A9B-000000000003","text":"newest","copiedAt":3000},{"id":"6F0C1B7A-1C2D-4E5F-8A9B-000000000002","text":"middle","copiedAt":2000},{"id":"6F0C1B7A-1C2D-4E5F-8A9B-000000000001","text":"oldest","copiedAt":1000}]"#
+        guard let decoded = try? JSONDecoder().decode([ClipboardHistoryEntry].self, from: Data(legacy.utf8)) else {
+            suite.expect(false, "an old history without first copy dates decodes")
+            return
+        }
+        let firstCopied = { (entries: [ClipboardHistoryEntry]) in
+            ClipboardLibraryQuery.sorted(entries, by: .firstCopied).map(\.text)
+        }
+        suite.expect(firstCopied(decoded) == ["oldest", "middle", "newest"], "First Copied orders an old history")
+
+        let service = ClipboardPreviewContract.Service()
+        service.setEntries(decoded)
+        service.copy(decoded[2]) { _ in }
+        service.pendingWrite?(true)
+        let reused = service.entries.first { $0.text == "oldest" }
+        suite.expect(reused.map { $0.copiedAt > Date(timeIntervalSinceReferenceDate: 3000) } == true
+                     && reused?.firstCopiedAt == Date(timeIntervalSinceReferenceDate: 1000),
+                     "reusing an old clip moves its copy date but not its first copy date")
+        suite.expect(firstCopied(service.entries) == ["oldest", "middle", "newest"],
+                     "a reused old clip keeps its place in First Copied")
+        let reloaded = (try? JSONEncoder().encode(service.entries))
+            .flatMap { try? JSONDecoder().decode([ClipboardHistoryEntry].self, from: $0) } ?? []
+        suite.expect(firstCopied(reloaded) == ["oldest", "middle", "newest"],
+                     "and keeps it after saving and reading the history again")
+
+        let copiedAt = Date(timeIntervalSinceReferenceDate: 5000)
+        let fresh = ClipboardHistoryEntry(text: "new", copiedAt: copiedAt, pinnedAt: copiedAt)
+        let later = Date(timeIntervalSinceReferenceDate: 9000)
+        suite.expect(fresh.firstCopiedAt == copiedAt
+                     && ClipboardHistoryEditing.unpinned(fresh, now: later).firstCopiedAt == copiedAt
+                     && fresh.recopied(at: later).firstCopiedAt == copiedAt,
+                     "a new clip starts with its first copy date, and unpinning or copying it again keeps it")
+    }
+
     private static func partlyDamagedTags(_ suite: TestSuite) {
         let valid = UUID()
         let expired = Date().addingTimeInterval(-400 * 86_400).timeIntervalSinceReferenceDate

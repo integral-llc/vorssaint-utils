@@ -201,7 +201,15 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         didSet { characterCount = text.count }
     }
     private(set) var characterCount: Int
-    var copiedAt: Date
+    var copiedAt: Date {
+        // Whatever moves the copy date first (reuse, unpinning, untagging,
+        // copying again) fixes the first copy date at the old one, so First
+        // Copied never follows it, for clips saved before the field existed
+        // as much as for new ones.
+        didSet {
+            if storedFirstCopiedAt == nil, copiedAt != oldValue { storedFirstCopiedAt = oldValue }
+        }
+    }
     var pinnedAt: Date?
     let kind: ClipboardHistoryEntryKind
     /// Absolute paths for `.files` entries, in the order they were copied.
@@ -237,9 +245,14 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
         set { storedUseCount = newValue > 0 ? newValue : nil }
     }
     private var storedUseCount: Int?
-    /// When this content first reached history. Clips saved before it was
-    /// recorded take their copy date the next time they are copied.
-    var firstCopiedAt: Date?
+    /// When this content first reached history: the copy date until that
+    /// first moves. Saved only once the two differ, so an untouched clip
+    /// saves exactly as an older version wrote it.
+    var firstCopiedAt: Date {
+        get { storedFirstCopiedAt ?? copiedAt }
+        set { storedFirstCopiedAt = newValue == copiedAt ? nil : newValue }
+    }
+    private var storedFirstCopiedAt: Date?
 
     init(id: UUID = UUID(),
          text: String,
@@ -288,10 +301,9 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     }
 
     /// The same clip copied again now. Every user-made field rides along; only
-    /// the copy date moves, after the first copy date is fixed.
+    /// the copy date moves.
     func recopied(at date: Date = Date()) -> Self {
         var entry = self
-        entry.firstCopiedAt = firstCopiedAt ?? copiedAt
         entry.copiedAt = date
         return entry
     }
@@ -424,7 +436,8 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
     private enum CodingKeys: String, CodingKey {
         case id, text, copiedAt, pinnedAt, kind, filePaths, imageFile, imageHash, imageWidth, imageHeight
         case sourceBundleID, note
-        case title, firstCopiedAt
+        case title
+        case storedFirstCopiedAt = "firstCopiedAt"
         case storedTagIDs = "tagIDs"
         case storedUseCount = "useCount"
     }
@@ -455,7 +468,8 @@ struct ClipboardHistoryEntry: Codable, Equatable, Identifiable {
             .flatMap { $0.isEmpty ? nil : $0 }
         storedUseCount = ((try? container.decodeIfPresent(Int.self, forKey: .storedUseCount)) ?? nil)
             .flatMap { $0 > 0 ? $0 : nil }
-        firstCopiedAt = (try? container.decodeIfPresent(Date.self, forKey: .firstCopiedAt)) ?? nil
+        storedFirstCopiedAt = ((try? container.decodeIfPresent(Date.self, forKey: .storedFirstCopiedAt)) ?? nil)
+            .flatMap { [copiedAt] in $0 == copiedAt ? nil : $0 }
     }
 }
 

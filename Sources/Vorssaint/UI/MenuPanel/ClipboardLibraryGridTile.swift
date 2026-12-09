@@ -42,7 +42,9 @@ struct ClipboardLibraryGridTile: View {
         if let color = entry.color {
             Color(.sRGB, red: color.red, green: color.green, blue: color.blue, opacity: color.alpha)
         } else if let source = thumbnailSource {
-            ClipboardThumbnailImage(source: source.source, aspectRatio: source.aspectRatio, contentMode: .fill)
+            // A square tile filled edge to edge: the picture's own shape
+            // does not change the placeholder's.
+            ClipboardThumbnailImage(source: source, contentMode: .fill, failureText: entry.fileNames.first)
         } else if entry.kind == .files {
             VStack(spacing: 6) {
                 Image(systemName: entry.filePaths.count > 1 ? "doc.on.doc" : "doc")
@@ -66,17 +68,11 @@ struct ClipboardLibraryGridTile: View {
         }
     }
 
-    /// A stored picture, or the one picture file a copy holds.
-    private var thumbnailSource: (source: ClipboardImageStore.ThumbnailSource, aspectRatio: CGFloat?)? {
-        switch entry.kind {
-        case .image:
-            return entry.imageFile.map { (.stored(name: $0), entry.imageAspectRatio) }
-        case .files:
-            guard entry.filePaths.count == 1, let path = entry.filePaths.first,
-                  ClipboardImageStore.isImageFile(atPath: path) else { return nil }
-            return (.file(path: path), ClipboardImageStore.imageAspectRatio(atPath: path))
-        case .text:
-            return nil
+    private var thumbnailSource: ClipboardImageStore.ThumbnailSource? {
+        switch ClipboardLibraryGrid.picture(for: entry) {
+        case .stored(let name): return .stored(name: name)
+        case .file(let path): return .file(path: path)
+        case nil: return nil
         }
     }
 

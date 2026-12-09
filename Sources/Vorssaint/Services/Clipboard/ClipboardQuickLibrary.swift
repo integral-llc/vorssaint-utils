@@ -104,6 +104,29 @@ final class ClipboardQuickLibrary: ObservableObject {
 /// Square tiles in rows, one block per section, so the pinned clips stay a
 /// section of their own above the rest.
 enum ClipboardLibraryGrid {
+    /// The picture a tile shows.
+    enum Picture: Equatable {
+        case stored(name: String)
+        case file(path: String)
+    }
+
+    /// Decided from the clip alone, a file by its extension: the tile asks
+    /// on every redraw, and touching the disk there would stall the window
+    /// on a slow or absent volume. The background loader finds out whether
+    /// the file reads, and the tile shows the file's name if not.
+    static func picture(for entry: ClipboardHistoryEntry) -> Picture? {
+        switch entry.kind {
+        case .image:
+            return entry.imageFile.map { .stored(name: $0) }
+        case .files:
+            guard entry.filePaths.count == 1, let path = entry.filePaths.first,
+                  ClipboardHistoryImageSupport.isImageFileName(path) else { return nil }
+            return .file(path: path)
+        case .text:
+            return nil
+        }
+    }
+
     static let tileSide: CGFloat = 128
     static let spacing: CGFloat = 8
 

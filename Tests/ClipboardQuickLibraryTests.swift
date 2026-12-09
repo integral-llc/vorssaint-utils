@@ -16,6 +16,7 @@ enum ClipboardQuickLibraryTests {
         batchLeavingFilter(suite)
         choicesResetSelection(suite)
         grid(suite)
+        tilePictures(suite)
         sizing(suite)
         strings(suite)
     }
@@ -312,6 +313,30 @@ enum ClipboardQuickLibraryTests {
                      "Control-N and Control-P step one tile, as in the rows")
         suite.expect(step(kVK_DownArrow, [.shift]) == nil && step(kVK_ANSI_A, key: "a") == nil,
                      "other keys are left alone")
+    }
+
+    private static func tilePictures(_ suite: TestSuite) {
+        let stored = ClipboardHistoryEntry(text: "", kind: .image, imageFile: "B1A7.png")
+        suite.expect(ClipboardLibraryGrid.picture(for: stored) == .stored(name: "B1A7.png"),
+                     "a copied image shows its stored picture")
+        let absent = "/Volumes/Unplugged-\(UUID().uuidString)/shot.PNG"
+        suite.expect(ClipboardLibraryGrid.picture(for: ClipboardHistoryEntry(text: "", kind: .files, filePaths: [absent]))
+                        == .file(path: absent),
+                     "a picture file is judged by its name, without looking for it on disk")
+        for paths in [["/tmp/notes.txt"], ["/tmp/a.png", "/tmp/b.png"]] {
+            suite.expect(ClipboardLibraryGrid.picture(for: ClipboardHistoryEntry(text: "", kind: .files,
+                                                                                 filePaths: paths)) == nil,
+                         "\(paths) shows as a file, not a picture")
+        }
+        suite.expect(ClipboardLibraryGrid.picture(for: entry("plain")) == nil, "text shows as text")
+
+        // The thumbnail view already loads in the background; the tile body
+        // itself runs on every redraw and must not open files.
+        let tile = (try? String(contentsOfFile: "Sources/Vorssaint/UI/MenuPanel/ClipboardLibraryGridTile.swift",
+                                encoding: .utf8)) ?? ""
+        suite.expect(tile.contains("ClipboardLibraryGrid.picture(for: entry)")
+                     && !tile.contains("atPath") && !tile.contains("FileManager"),
+                     "the grid tile picks its picture without touching the disk")
     }
 
     private static func sizing(_ suite: TestSuite) {

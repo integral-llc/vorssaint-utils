@@ -100,7 +100,7 @@ enum ClipboardLibraryQuery {
         case .recent:
             return entries
         case .firstCopied:
-            return stableSorted(entries, key: { $0.firstCopiedAt ?? $0.copiedAt }, by: <)
+            return stableSorted(entries, key: \.firstCopiedAt, by: <)
         case .mostUsed:
             return stableSorted(entries, key: \.useCount, by: >)
         case .title:
