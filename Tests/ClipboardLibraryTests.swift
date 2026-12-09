@@ -81,6 +81,7 @@ enum ClipboardLibraryTests {
         partlyDamagedTags(suite)
         firstCopiedSurvivesReuse(suite)
         reuseNearByteLimit(suite)
+        firstUseNearByteLimit(suite)
     }
 
     /// One bad id among a clip's tags: the valid ones still keep an expired
@@ -137,13 +138,7 @@ enum ClipboardLibraryTests {
             if index == 2 { clip.firstCopiedAt = earlier }
             return clip
         }
-        var low = 2, high = 1_000_000
-        while low < high {
-            let middle = (low + high) / 2
-            if ClipboardHistoryEditing.keptEntriesFit(kept, byteLimit: middle) { high = middle } else { low = middle + 1 }
-        }
-        // Room for a copy date a few digits longer, not for a whole new key.
-        let byteLimit = low + 10
+        let byteLimit = nearlyFullLimit(for: kept)
         let service = ClipboardPreviewContract.Service()
         service.encodedHistoryByteLimit = byteLimit
         service.setEntries(kept + [ClipboardHistoryEntry(text: "recent")])
@@ -170,6 +165,57 @@ enum ClipboardLibraryTests {
         roomy.pendingWrite?(true)
         suite.expect(roomy.entries.first { $0.id == kept[1].id }?.firstCopiedAt == copiedAt,
                      "with room to spare the reuse records the first copy date")
+    }
+
+    /// A file limit the kept clips fill to within a few bytes: room for a
+    /// copy date a digit or two longer, not for a whole new key.
+    static func nearlyFullLimit(for kept: [ClipboardHistoryEntry]) -> Int {
+        var low = 2, high = 1_000_000
+        while low < high {
+            let middle = (low + high) / 2
+            if ClipboardHistoryEditing.keptEntriesFit(kept, byteLimit: middle) { high = middle } else { low = middle + 1 }
+        }
+        return low + 10
+    }
+
+    /// A clip's first counted use adds a key to its record, like a first
+    /// copy date does; the reuse gives up the count before the date.
+    private static func firstUseNearByteLimit(_ suite: TestSuite) {
+        let copiedAt = Date().addingTimeInterval(-600)
+        let earlier = copiedAt.addingTimeInterval(-86_400)
+        func pinnedClips(recordingFirstCopy: Bool) -> [ClipboardHistoryEntry] {
+            (0..<3).map { index in
+                var clip = ClipboardHistoryEntry(text: String(repeating: "pinned \(index) ", count: 30),
+                                                 copiedAt: copiedAt, pinnedAt: copiedAt)
+                if recordingFirstCopy { clip.firstCopiedAt = earlier }
+                return clip
+            }
+        }
+        func reuseFirst(of kept: [ClipboardHistoryEntry], byteLimit: Int?) -> (ClipboardHistoryEntry?, Bool) {
+            let service = ClipboardPreviewContract.Service()
+            if let byteLimit { service.encodedHistoryByteLimit = byteLimit }
+            service.setEntries(kept)
+            service.copy(kept[0]) { _ in }
+            service.pendingWrite?(true)
+            let fits = ClipboardHistoryEditing.keptEntriesFit(service.entries,
+                                                              byteLimit: byteLimit ?? service.encodedHistoryByteLimit)
+            return (service.entries.first { $0.id == kept[0].id }, fits)
+        }
+
+        let dated = pinnedClips(recordingFirstCopy: true)
+        let (counted, countedFits) = reuseFirst(of: dated, byteLimit: nearlyFullLimit(for: dated))
+        suite.expect(countedFits, "a first counted use near the file's limit leaves every kept clip room to be saved")
+        suite.expect(counted.map { $0.useCount == 0 && $0.firstCopiedAt == earlier && $0.copiedAt > copiedAt } == true,
+                     "the use goes uncounted, the recorded first copy date stays, and the clip still moves up")
+
+        let undated = pinnedClips(recordingFirstCopy: false)
+        let (bare, bareFits) = reuseFirst(of: undated, byteLimit: nearlyFullLimit(for: undated))
+        suite.expect(bareFits && bare.map { $0.useCount == 0 && $0.firstCopiedAt == $0.copiedAt } == true,
+                     "when neither the count nor the date fits, the reuse records neither")
+
+        let (roomy, _) = reuseFirst(of: undated, byteLimit: nil)
+        suite.expect(roomy.map { $0.useCount == 1 && $0.firstCopiedAt == copiedAt } == true,
+                     "with room to spare the reuse records both")
     }
 
     private static func partlyDamagedTags(_ suite: TestSuite) {

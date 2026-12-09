@@ -101,16 +101,30 @@ enum ClipboardLibraryEditing {
         return Set(edited.lazy.filter { before[$0.id] != $0 }.map(\.id))
     }
 
-    /// A reuse that fixes first copy dates adds a key to each reused record.
-    /// When the kept clips would then overflow the saved file, the next save
-    /// would drop one of them, so the reused clips keep their old records
-    /// instead: a place in First Copied is worth less than a pinned or
-    /// tagged clip. The reuse itself still counts.
-    static func fittingFirstCopyRecords(_ updated: [ClipboardHistoryEntry], previous: [ClipboardHistoryEntry],
-                                        byteLimit: Int) -> [ClipboardHistoryEntry] {
-        guard !ClipboardHistoryEditing.keptEntriesFit(updated, byteLimit: byteLimit) else { return updated }
+    /// A reuse counts the use and fixes the first copy date, and either can
+    /// grow a clip's saved record. When the kept clips would then overflow
+    /// the saved file, the next save would drop one of them, so the reuse
+    /// gives up the least it must: the new count first (one use), then the
+    /// new first copy record (a date lost for good), then both. Either is
+    /// worth less than a pinned or tagged clip. The clip still moves up.
+    static func fittingReuseRecords(_ updated: [ClipboardHistoryEntry], previous: [ClipboardHistoryEntry],
+                                    byteLimit: Int) -> [ClipboardHistoryEntry] {
+        let fits = { ClipboardHistoryEditing.keptEntriesFit($0, byteLimit: byteLimit) }
+        guard !fits(updated) else { return updated }
         let before = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return updated.map { entry in before[entry.id].map(entry.keepingFirstCopyRecord(of:)) ?? entry }
+        func restoring(useCounts: Bool, firstCopies: Bool) -> [ClipboardHistoryEntry] {
+            updated.map { entry in
+                guard let old = before[entry.id] else { return entry }
+                var entry = firstCopies ? entry.keepingFirstCopyRecord(of: old) : entry
+                if useCounts { entry.useCount = old.useCount }
+                return entry
+            }
+        }
+        for (useCounts, firstCopies) in [(true, false), (false, true)] {
+            let candidate = restoring(useCounts: useCounts, firstCopies: firstCopies)
+            if fits(candidate) { return candidate }
+        }
+        return restoring(useCounts: true, firstCopies: true)
     }
 
     /// Whether a trimmed history still holds what the edit must not lose:

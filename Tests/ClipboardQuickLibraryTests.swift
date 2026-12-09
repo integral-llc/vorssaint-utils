@@ -16,6 +16,7 @@ enum ClipboardQuickLibraryTests {
         batchLeavingFilter(suite)
         choicesResetSelection(suite)
         draftHoldsSelection(suite)
+        refusedEditKeepsBatch(suite)
         grid(suite)
         tilePictures(suite)
         sizing(suite)
@@ -320,6 +321,35 @@ enum ClipboardQuickLibraryTests {
         library.sort = .title
         suite.expect(service.quickSelectionID == nil && service.selectedQuickEntry?.id == daily.id,
                      "once the draft is saved or cancelled, choices reset the highlight again")
+    }
+
+    /// An edit that turns a link into plain text takes it out of the Links
+    /// filter, and so out of the batch; a refused edit must undo both.
+    private static func refusedEditKeepsBatch(_ suite: TestSuite) {
+        let library = ClipboardQuickLibrary.shared
+        let saved = (library.filter, library.sort)
+        defer { (library.filter, library.sort) = saved }
+        let first = entry("https://example.com/first", pinned: true)
+        let second = entry("https://example.com/second", minutesAgo: 1, pinned: true)
+        let note = entry("note")
+        let service = ClipboardPreviewContract.Service()
+        service.encodedHistoryByteLimit = ClipboardLibraryTests.nearlyFullLimit(for: [first, second])
+        service.setEntries([first, second, note])
+        library.sort = .recent
+        library.filter = .category(.link)
+        service.quickBatchEntryIDs = [first.id, second.id]
+
+        let refused = service.updateText(first, to: String(repeating: "plain words ", count: 40))
+        suite.expect(!refused && service.entries == [first, second, note],
+                     "an edit that would push a pinned clip out of the saved file is refused")
+        suite.expect(service.quickBatchEntryIDs == [first.id, second.id]
+                     && service.quickEntriesForPrimaryAction().map(\.id) == [first.id, second.id],
+                     "and the batch is back as it was, so Return still pastes both links")
+
+        service.encodedHistoryByteLimit = ClipboardHistoryEditing.maxEncodedHistoryBytes
+        suite.expect(service.updateText(first, to: "plain words"), "the same edit with room to spare is kept")
+        suite.expect(service.quickEntriesForPrimaryAction().map(\.id) == [second.id],
+                     "a kept edit that takes a clip out of the filter takes it out of the batch")
     }
 
     private static func grid(_ suite: TestSuite) {

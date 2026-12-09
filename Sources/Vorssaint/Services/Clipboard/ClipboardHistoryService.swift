@@ -316,8 +316,8 @@ final class ClipboardHistoryService: ObservableObject {
         }
         guard didUpdate else { return }
         reused.sort { pasteOrder[$0.id, default: 0] < pasteOrder[$1.id, default: 0] }
-        entries = ClipboardLibraryEditing.fittingFirstCopyRecords(pinned + reused + others, previous: entries,
-                                                                  byteLimit: encodedHistoryByteLimit)
+        entries = ClipboardLibraryEditing.fittingReuseRecords(pinned + reused + others, previous: entries,
+                                                              byteLimit: encodedHistoryByteLimit)
         save()
     }
 
@@ -376,8 +376,9 @@ final class ClipboardHistoryService: ObservableObject {
         else { return false }
         if entries[index].text == text { return true }
         let previousEntries = entries
+        let previousBatch = quickBatchEntryIDs
         entries[index].text = text
-        return keepEdit(of: entry.id, from: previousEntries)
+        return keepEdit(of: entry.id, from: previousEntries, batch: previousBatch)
     }
 
     @discardableResult
@@ -386,8 +387,9 @@ final class ClipboardHistoryService: ObservableObject {
         let note = ClipboardHistoryEditing.normalizedNote(draft)
         if entries[index].note == note { return true }
         let previousEntries = entries
+        let previousBatch = quickBatchEntryIDs
         entries[index].note = note
-        return keepEdit(of: entry.id, from: previousEntries, mustStaySaved: true)
+        return keepEdit(of: entry.id, from: previousEntries, batch: previousBatch, mustStaySaved: true)
     }
 
     /// Asks for the entry's note above whatever is showing it; beeps when the note can't be kept.
@@ -407,8 +409,11 @@ final class ClipboardHistoryService: ObservableObject {
     /// Keeps an in-place edit of one entry and saves it, or puts `previousEntries`
     /// back when trimming would drop the entry or any pinned entry. A note also
     /// needs an unpinned entry to still fit the saved file.
+    /// `batch` is the selection from before the edit: an edit can take a clip
+    /// out of the sidebar filter and so out of the batch, and a refused edit
+    /// must leave both as they were.
     private func keepEdit(of id: UUID, from previousEntries: [ClipboardHistoryEntry],
-                          mustStaySaved: Bool = false) -> Bool {
+                          batch previousBatch: Set<UUID>, mustStaySaved: Bool = false) -> Bool {
         trimToLimit()
         guard let edited = entries.first(where: { $0.id == id }),
               ClipboardHistoryEditing.preservesKeptEntries(from: previousEntries, in: entries),
@@ -418,6 +423,7 @@ final class ClipboardHistoryService: ObservableObject {
                     || ClipboardHistoryEditing.recentEntryFits(id, in: entries, byteLimit: encodedHistoryByteLimit)
         else {
             entries = previousEntries
+            quickBatchEntryIDs = previousBatch
             return false
         }
         save()
