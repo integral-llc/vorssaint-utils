@@ -97,9 +97,7 @@ struct ClipboardQuickPanelView: View {
         .onChange(of: history.quickQuery) { _, _ in
             previewSelection.select(history.selectedQuickEntryID)
         }
-        // A selection the new filter hides would be pasted or deleted unseen.
         .onChange(of: library.filter) { _, _ in
-            history.clearQuickBatchSelection()
             previewSelection.select(history.selectedQuickEntryID)
         }
         .onChange(of: library.sort) { _, _ in

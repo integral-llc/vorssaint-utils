@@ -817,12 +817,15 @@ def main():
               "    func cancelSearch(", "    func filteredEntries(", "    var filteredQuickEntries:", "    var selectedQuickEntry:",
               "    private func scheduleDeferredSearch(",
               "    func moveQuickSelection(", "    func removeSelectedQuickEntries(",
+              "    func resetQuickSelection(", "    func clearQuickBatchSelection(",
               "    private var quickBatchEntries:", "    private func quickEntriesForPrimaryAction(",
               "    private func selectedQuickIndex(", "    private func promote(",
               "    private func promoteImage(", "    private func promoteFiles(",
               "    private func insertPromoted("])
           + "".join(declaration("Sources/Vorssaint/Services/Clipboard/ClipboardHistoryService+Library.swift",
-                                prefix) for prefix in ["    var quickListing:", "    var quickBatchOrder:"])
+                                prefix) for prefix in ["    var quickListing:", "    var quickBatchOrder:",
+                                                       "    var quickBatchIDsOutsideLibraryFilter:",
+                                                       "    func observeLibraryChoices("])
           + "static func sha256Hex(_ data: Data) -> String { data.base64EncodedString() }\n"
           + "enum ClipboardImageStore { static func store(_ data: Data) -> String? { \"stored.png\" } }\n"
           + "func setEntries(_ values: [ClipboardHistoryEntry]) { entries = values }\n"

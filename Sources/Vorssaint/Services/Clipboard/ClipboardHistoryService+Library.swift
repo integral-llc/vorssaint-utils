@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Vorssaint
 
 import AppKit
+import Combine
 
 extension ClipboardHistoryService {
     /// The listing a surface shows: the search's matches, narrowed and
@@ -32,6 +33,33 @@ extension ClipboardHistoryService {
         let shown = quickListing.entries
         let shownIDs = Set(shown.map(\.id))
         return shown + entries.filter { !shownIDs.contains($0.id) }
+    }
+
+    /// Batch clips the sidebar filter no longer shows, such as one whose tag
+    /// was just removed: Return or Delete Selected would otherwise act on
+    /// them unseen. Clips hidden only by the search stay selected, as before.
+    var quickBatchIDsOutsideLibraryFilter: Set<UUID> {
+        guard !quickBatchEntryIDs.isEmpty, quickLayout == .list else { return [] }
+        let filter = ClipboardQuickLibrary.shared.filter
+        guard filter != .all else { return [] }
+        return Set(entries.lazy.filter { self.quickBatchEntryIDs.contains($0.id) && !filter.includes($0) }.map(\.id))
+    }
+
+    /// A new filter or order starts from its first clip, as a new search
+    /// does: a highlight kept from the old order could land anywhere in the
+    /// new one, out of sight, and Return or Option-Delete would act on it.
+    /// A new filter also drops the batch, which it may hide. The shelf
+    /// ignores both choices, so it keeps its selection.
+    func observeLibraryChoices() -> AnyCancellable {
+        let library = ClipboardQuickLibrary.shared
+        // @Published emits its current value on subscribing; only changes count.
+        let filters = library.$filter.removeDuplicates().dropFirst().map { _ in true }
+        let sorts = library.$sort.removeDuplicates().dropFirst().map { _ in false }
+        return filters.merge(with: sorts).sink { [weak self] filterChanged in
+            guard let self, self.quickLayout == .list else { return }
+            if filterChanged { self.clearQuickBatchSelection() }
+            self.resetQuickSelection()
+        }
     }
 
     var quickSidebarShown: Bool {

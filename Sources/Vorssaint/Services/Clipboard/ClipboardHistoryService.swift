@@ -40,6 +40,10 @@ final class ClipboardHistoryService: ObservableObject {
                     $0.id == current.id && $0.text == current.text
                 }
             }
+            let leftFilter = quickBatchIDsOutsideLibraryFilter
+            if !leftFilter.isEmpty {
+                quickBatchEntryIDs = quickBatchEntryIDs.subtracting(leftFilter)
+            }
         }
     }
     /// The entry most recently put on the system pasteboard, whether from a
@@ -123,9 +127,11 @@ final class ClipboardHistoryService: ObservableObject {
     /// only a store-file write that really landed retires that blob, so a
     /// crash mid-migration never loses entries.
     private var migrateLegacyBlob = false
+    private var libraryChoicesObservation: AnyCancellable?
 
     private init() {
         load()
+        libraryChoicesObservation = observeLibraryChoices()
     }
 
     func syncWithPreferences() {
@@ -1912,7 +1918,7 @@ final class ClipboardHistoryService: ObservableObject {
         quickCommandHeld = false
     }
 
-    private func resetQuickSelection() {
+    func resetQuickSelection() {
         quickSelectionID = nil
         // The shelf shows its first card chosen until a search starts: Space
         // then types instead of previewing.

@@ -10,6 +10,8 @@ import Foundation
 /// inert; these checks do not read or replace the user's clipboard.
 enum ClipboardCaptureRestoreTests {
     class Fixture: ClipboardPreviewContract.Fixture {
+        // Capture never runs with the list window's batch; its own tests cover that.
+        var quickBatchIDsOutsideLibraryFilter: Set<UUID> { [] }
         enum NSPasteboard {
             typealias PasteboardType = AppKit.NSPasteboard.PasteboardType
             static let general = AppKit.NSPasteboard.withUniqueName()

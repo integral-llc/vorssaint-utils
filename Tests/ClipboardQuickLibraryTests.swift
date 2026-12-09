@@ -13,6 +13,8 @@ enum ClipboardQuickLibraryTests {
         listing(suite)
         vanishedFilters(suite)
         quickSelection(suite)
+        batchLeavingFilter(suite)
+        choicesResetSelection(suite)
         grid(suite)
         sizing(suite)
         strings(suite)
@@ -161,6 +163,118 @@ enum ClipboardQuickLibraryTests {
         library.sort = .mostUsed
         service.quickLayout = .cards
         suite.expect(service.filteredQuickEntries == history, "the shelf of cards keeps the history's own order")
+    }
+
+    /// `quickEntriesForPrimaryAction` is the list Return pastes and Delete
+    /// Selected removes, so these check the exact clips each would touch.
+    private static func batchLeavingFilter(_ suite: TestSuite) {
+        let library = ClipboardQuickLibrary.shared
+        let saved = (library.filter, library.sort)
+        defer { (library.filter, library.sort) = saved }
+        let work = UUID()
+        let alpha = entry("alpha report", tags: [work]), beta = entry("beta notes", tags: [work])
+        let gamma = entry("gamma", tags: [work]), other = entry("untagged")
+        let service = ClipboardPreviewContract.Service()
+        service.setEntries([alpha, beta, gamma, other])
+        library.sort = .recent
+        library.filter = .tag(work)
+        service.quickBatchEntryIDs = [alpha.id, beta.id]
+
+        var untagged = beta
+        untagged.tagIDs = []
+        service.setEntries([alpha, untagged, gamma, other])
+        suite.expect(service.quickBatchEntryIDs == [alpha.id],
+                     "a batch clip whose tag is removed under that tag's filter leaves the batch")
+        suite.expect(service.quickEntriesForPrimaryAction().map(\.id) == [alpha.id],
+                     "Return pastes only the batch clips the filter still shows")
+        service.removeSelectedQuickEntries()
+        suite.expect(service.entries.map(\.id) == [beta.id, gamma.id, other.id],
+                     "Delete Selected removes only the clip still shown, not the one that left the filter")
+
+        service.quickQuery = "gamma"
+        service.quickBatchEntryIDs = [beta.id, gamma.id]
+        service.setEntries(service.entries + [entry("newest copy", tags: [work])])
+        suite.expect(service.quickBatchEntryIDs == [gamma.id],
+                     "only the filter drops batch clips; one hidden by the search alone stays")
+        let retagged = service.entries.map { clip -> ClipboardHistoryEntry in
+            var clip = clip
+            if clip.id == beta.id { clip.tagIDs = [work] }
+            return clip
+        }
+        service.quickBatchEntryIDs = [beta.id, gamma.id]
+        service.quickQuery = "beta"
+        service.setEntries(retagged)
+        suite.expect(service.quickBatchEntryIDs == [beta.id, gamma.id],
+                     "a batch clip the search hides but the filter still includes keeps its place")
+
+        library.filter = .all
+        service.quickQuery = ""
+        service.quickLayout = .cards
+        library.filter = .tag(work)
+        service.setEntries(service.entries.map { clip in
+            var clip = clip
+            if clip.id == beta.id { clip.tagIDs = [] }
+            return clip
+        })
+        suite.expect(service.quickBatchEntryIDs == [beta.id, gamma.id],
+                     "the shelf ignores the sidebar filter, so its batch is untouched")
+    }
+
+    private static func choicesResetSelection(_ suite: TestSuite) {
+        let library = ClipboardQuickLibrary.shared
+        let saved = (library.filter, library.sort)
+        library.filter = .all
+        library.sort = .recent
+        let service = ClipboardPreviewContract.Service()
+        let observation = service.observeLibraryChoices()
+        defer {
+            observation.cancel()
+            (library.filter, library.sort) = saved
+        }
+        let rare = entry("rare", uses: 0), daily = entry("daily", uses: 9)
+        let weekly = entry("https://weekly.example", uses: 4), once = entry("once", uses: 1)
+        service.setEntries([rare, daily, weekly, once])
+
+        // The first press only shows the highlight; the next one moves it.
+        service.moveQuickSelection(1)
+        service.moveQuickSelection(1)
+        suite.expect(service.selectedQuickEntry?.id == daily.id, "the keyboard highlight sits on the second clip")
+        service.quickBatchEntryIDs = [once.id]
+        library.sort = .mostUsed
+        suite.expect(service.quickSelectionID == nil && service.selectedQuickEntry?.id == daily.id
+                     && service.quickBatchEntryIDs == [once.id],
+                     "a new sort moves the highlight to the first clip shown and keeps the batch")
+        service.quickBatchEntryIDs = []
+        service.moveQuickSelection(1)
+        service.moveQuickSelection(2)
+        suite.expect(service.selectedQuickEntry?.id == once.id, "the highlight moved down the sorted list")
+        library.sort = .title
+        suite.expect(service.quickEntriesForPrimaryAction().map(\.id) == [daily.id],
+                     "after a re-sort Return pastes the first clip shown, not the old highlight now out of view")
+        service.removeSelectedQuickEntries()
+        suite.expect(service.entries.map(\.id) == [rare.id, weekly.id, once.id],
+                     "and Option-Delete removes that same first clip")
+
+        service.moveQuickSelection(1)
+        service.quickBatchEntryIDs = [rare.id, once.id]
+        library.filter = .category(.link)
+        suite.expect(service.quickBatchEntryIDs.isEmpty && service.quickEntriesForPrimaryAction().map(\.id) == [weekly.id],
+                     "a new filter clears the batch and Return pastes its first clip")
+        service.moveQuickSelection(0)
+        library.filter = .category(.link)
+        suite.expect(service.selectedQuickEntry?.id == weekly.id, "choosing the same filter again changes nothing")
+
+        library.filter = .all
+        service.quickLayout = .cards
+        service.moveQuickSelection(1)
+        service.moveQuickSelection(2)
+        let shelfPick = service.selectedQuickEntry?.id
+        service.quickBatchEntryIDs = [rare.id]
+        library.sort = .recent
+        library.filter = .category(.text)
+        suite.expect(shelfPick != service.filteredQuickEntries.first?.id
+                     && service.selectedQuickEntry?.id == shelfPick && service.quickBatchEntryIDs == [rare.id],
+                     "the shelf keeps its highlight and batch, since it ignores sort and filter")
     }
 
     private static func grid(_ suite: TestSuite) {
