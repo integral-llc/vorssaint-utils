@@ -6,7 +6,9 @@ import SwiftUI
 struct ClipboardQuickPanelView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var history = ClipboardHistoryService.shared
+    @ObservedObject private var library = ClipboardQuickLibrary.shared
     @AppStorage(DefaultsKey.clipboardHistoryShowSourceAppIcons) private var showSourceAppIcons = false
+    @State private var gridColumns = 1
     @FocusState private var searchFocused: Bool
     @AppStorage(DefaultsKey.liquidGlassEnabled) private var liquidGlassEnabled = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -25,8 +27,22 @@ struct ClipboardQuickPanelView: View {
         history.filteredQuickEntries
     }
 
+    /// Moving a clip up or down means something only in the history's own
+    /// order: not in search results, and not filtered or sorted.
     private var canReorderEntries: Bool {
         history.quickQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && (layout == .cards || library.keepsHistoryOrder)
+    }
+
+    /// "Recent" only while the list is in that order.
+    private var othersTitle: String {
+        layout == .list && library.sort != .recent
+            ? FeatureStrings.clipboardLibraryView(l10n.language).sortName(library.sort)
+            : text.recent
+    }
+
+    private var showsGrid: Bool {
+        layout == .list && library.density == .grid
     }
 
     private var searchTokens: [String] {
@@ -42,6 +58,10 @@ struct ClipboardQuickPanelView: View {
             toolbar
             if layout == .list { Divider() }
             HStack(spacing: 0) {
+                if layout == .list, library.showsSidebar {
+                    ClipboardLibrarySidebar()
+                    Divider()
+                }
                 content
                 if history.quickPreviewPresented, layout == .list {
                     Divider()
@@ -76,6 +96,18 @@ struct ClipboardQuickPanelView: View {
         }
         .onChange(of: history.quickQuery) { _, _ in
             previewSelection.select(history.selectedQuickEntryID)
+        }
+        // A selection the new filter hides would be pasted or deleted unseen.
+        .onChange(of: library.filter) { _, _ in
+            history.clearQuickBatchSelection()
+            previewSelection.select(history.selectedQuickEntryID)
+        }
+        .onChange(of: library.sort) { _, _ in
+            previewSelection.select(history.selectedQuickEntryID)
+        }
+        // From the toolbar or from Settings: the window makes room either way.
+        .onChange(of: library.showsSidebar) { _, _ in
+            history.refitQuickPanel()
         }
         .onChange(of: history.quickWindowPresentationID) { _, _ in
             previewSelection.select(history.selectedQuickEntryID)
@@ -200,9 +232,11 @@ struct ClipboardQuickPanelView: View {
 
     private var listToolbar: some View {
         HStack(spacing: 8) {
+            ClipboardLibrarySidebarButton()
             TextField(text.search, text: $history.quickQuery)
                 .textFieldStyle(.roundedBorder)
                 .focused($searchFocused)
+            ClipboardLibraryViewControls()
             previewButton
             closeButton
         }
@@ -252,7 +286,21 @@ struct ClipboardQuickPanelView: View {
                 // decoding every thumbnail) on open would cost more than the
                 // placement work a lazy stack does per tick.
                 Group {
-                    if layout == .list {
+                    if showsGrid {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) { topAnchor; sections }
+                                .padding(.horizontal, 10)
+                                .padding(.bottom, Self.listVerticalInset)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .onGeometryChange(for: Int.self) {
+                            // The list's padding and the grid's own.
+                            ClipboardLibraryGrid.columns(fitting: $0.size.width - 24)
+                        } action: { columns in
+                            gridColumns = columns
+                            library.gridColumns = columns
+                        }
+                    } else if layout == .list {
                         ScrollView {
                             Group {
                                 if filtered.count <= Self.eagerRowLimit {
@@ -293,6 +341,13 @@ struct ClipboardQuickPanelView: View {
                 }
                 .onChange(of: history.quickQuery) { _, _ in
                     scrollSelectedEntry(with: proxy)
+                }
+                // A new filter or order starts from its top, like a new search.
+                .onChange(of: library.filter) { _, _ in
+                    proxy.scrollTo(Self.topAnchorID, anchor: .top)
+                }
+                .onChange(of: library.sort) { _, _ in
+                    proxy.scrollTo(Self.topAnchorID, anchor: .top)
                 }
                 // The preview takes its width out of the strip, so a card
                 // near the trailing edge would slide out of view under it.
@@ -339,13 +394,16 @@ struct ClipboardQuickPanelView: View {
     @ViewBuilder
     private var sections: some View {
         let context = renderContext
-        let listing = history.libraryEntries(matching: history.quickQuery, surface: .quick)
+        let listing = history.quickListing
         if listing.isSectioned {
             let pinned = listing.pinned
             let recent = listing.others
-            if layout == .list {
+            if showsGrid {
+                tiles(title: text.pinned, entries: pinned, context: context)
+                tiles(title: othersTitle, entries: recent, followsSection: !pinned.isEmpty, context: context)
+            } else if layout == .list {
                 rows(title: text.pinned, entries: pinned, context: context)
-                rows(title: text.recent, entries: recent, followsSection: !pinned.isEmpty, context: context)
+                rows(title: othersTitle, entries: recent, followsSection: !pinned.isEmpty, context: context)
             } else {
                 cards(pinned, context: context)
                 if !pinned.isEmpty, !recent.isEmpty {
@@ -353,6 +411,8 @@ struct ClipboardQuickPanelView: View {
                 }
                 cards(recent, context: context)
             }
+        } else if showsGrid {
+            tiles(title: nil, entries: context.filtered, context: context)
         } else if layout == .list {
             rows(title: nil, entries: context.filtered, context: context)
         } else {
@@ -393,14 +453,7 @@ struct ClipboardQuickPanelView: View {
                     .padding(.horizontal, 6)
                     .padding(.vertical, 5)
             }
-            if let title {
-                Text(title.uppercased())
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .tracking(0.6)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-            }
+            if let title { sectionTitle(title) }
             ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                 entryView(entry, context: context)
                 if index < entries.count - 1 {
@@ -409,6 +462,38 @@ struct ClipboardQuickPanelView: View {
                         .padding(.trailing, 8)
                 }
             }
+        }
+    }
+
+    private func sectionTitle(_ title: String) -> some View {
+        Text(title.uppercased())
+            .font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .tracking(0.6)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+    }
+
+    /// Each section is its own block of rows, so the arrow keys' idea of
+    /// "the tile below" matches what the eye sees.
+    @ViewBuilder
+    private func tiles(title: String?, entries: [ClipboardHistoryEntry],
+                       followsSection: Bool = false, context: RenderContext) -> some View {
+        if !entries.isEmpty {
+            if followsSection {
+                Divider()
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 5)
+            }
+            if let title { sectionTitle(title) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: ClipboardLibraryGrid.spacing),
+                                     count: gridColumns),
+                      alignment: .leading, spacing: ClipboardLibraryGrid.spacing) {
+                ForEach(entries) { entry in
+                    entryView(entry, context: context)
+                }
+            }
+            .padding(.horizontal, 2)
         }
     }
 
@@ -422,6 +507,7 @@ struct ClipboardQuickPanelView: View {
 
     private func entryView(_ entry: ClipboardHistoryEntry, context: RenderContext) -> some View {
         QuickEntryView(layout: layout,
+                       density: library.density,
                        showSourceAppIcons: showSourceAppIcons,
                        entry: entry,
                        tokens: context.tokens,
@@ -537,6 +623,7 @@ private struct QuickEntryView: View, Equatable {
     private static let cardCornerRadius: CGFloat = 13
     private static let cardHeaderHeight: CGFloat = 48
     let layout: ClipboardHistoryLayout
+    let density: ClipboardLibraryDensity
     let showSourceAppIcons: Bool
     let entry: ClipboardHistoryEntry
     let tokens: [String]
@@ -563,12 +650,16 @@ private struct QuickEntryView: View, Equatable {
     private var l10n: L10n { .shared }
     private var text: ClipboardFeatureStrings { FeatureStrings.clipboard(language) }
 
+    /// The list's behavior (batch selection, a click that pastes) belongs to
+    /// rows and grid tiles alike; only the drawing differs.
     private var isRow: Bool { layout == .list }
+    private var isTile: Bool { isRow && density == .grid }
 
     // Preview selection is a channel to the sidebar, not part of this row's
     // appearance, so it stays out of the comparison.
     static func == (lhs: QuickEntryView, rhs: QuickEntryView) -> Bool {
         lhs.layout == rhs.layout
+            && lhs.density == rhs.density
             && lhs.showSourceAppIcons == rhs.showSourceAppIcons
             && lhs.entry == rhs.entry
             && lhs.tokens == rhs.tokens
@@ -584,7 +675,7 @@ private struct QuickEntryView: View, Equatable {
 
     var body: some View {
         Group {
-            if isRow { row } else { card }
+            if isTile { tile } else if isRow { row } else { card }
         }
         .contentShape(Rectangle())
         .contextMenu { entryActions(entry) }
@@ -623,6 +714,12 @@ private struct QuickEntryView: View, Equatable {
                 .frame(width: 520, height: 420)
         }
         .onTapGesture { activate(entry) }
+    }
+
+    private var tile: some View {
+        ClipboardLibraryGridTile(entry: entry, tokens: tokens, shortcutIndex: shortcutIndex,
+                                 isSelected: isSelected, isBatchSelected: isBatchSelected,
+                                 isHovered: isHovered, text: text)
     }
 
     private var row: some View {

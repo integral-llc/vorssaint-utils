@@ -37,6 +37,7 @@ enum ClipboardFeatureTests {
         }
         var quickLayout = ClipboardHistoryLayout.cards
         var quickPreviewPresented = false
+        var quickSidebarShown = false
         var adjustingPanelFrame = false
         var panelResizeObserver: NSObjectProtocol?
         var panelMoveObserver: NSObjectProtocol?
@@ -2250,6 +2251,7 @@ enum ClipboardPreviewContract {
         func trimToLimit() {}
         func save() {}
         var quickQuery = ""
+        var quickLayout = ClipboardHistoryLayout.list
         var quickSelectionID: UUID?
         var quickSelectionIsVisible = false
         var quickBatchEntryIDs: Set<UUID> = []

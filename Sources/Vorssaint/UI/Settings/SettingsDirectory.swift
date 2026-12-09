@@ -513,6 +513,12 @@ enum SettingsDirectory {
                                         (.clipboardHistory, [FeatureStrings.clipboard(language).limit,
                                                              FeatureStrings.clipboardRetention(language).title,
                                                              FeatureStrings.clipboard(language).historyLayout,
+                                                             FeatureStrings.clipboardLibraryView(language)
+                                                                .settingsSidebar,
+                                                             FeatureStrings.clipboardLibraryView(language)
+                                                                .settingsDensity,
+                                                             FeatureStrings.clipboardLibraryView(language)
+                                                                .settingsSort,
                                                              FeatureStrings.clipboard(language).skipSensitive,
                                                              FeatureStrings.clipboard(language).pasteImageAsFile,
                                                              FeatureStrings.clipboard(language).autoClearEnable,

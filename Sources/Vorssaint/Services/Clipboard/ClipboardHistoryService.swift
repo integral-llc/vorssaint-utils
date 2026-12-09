@@ -478,7 +478,7 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     var filteredQuickEntries: [ClipboardHistoryEntry] {
-        filteredEntries(matching: quickQuery)
+        quickListing.entries
     }
 
     var selectedQuickEntryID: UUID? {
@@ -1363,8 +1363,13 @@ final class ClipboardHistoryService: ObservableObject {
         guard presented != quickPreviewPresented else { return }
         quickPreviewPresented = presented
         UserDefaults.standard.set(presented, forKey: DefaultsKey.clipboardHistoryQuickPreview)
-        // The list window grows to make room for the preview. The shelf keeps
-        // its frame and gives the preview part of the strip.
+        refitQuickPanel()
+    }
+
+    /// The list window grows to make room for the preview and the library
+    /// sidebar, and gives it back when they close. The shelf keeps its frame
+    /// and gives the preview part of the strip.
+    func refitQuickPanel() {
         guard quickLayout == .list, let panel, panel.isVisible else { return }
         let previousFrame = panel.frame
         resize(panel, to: preferredPanelSize(visibleFrame: panel.screen?.visibleFrame
@@ -1386,6 +1391,7 @@ final class ClipboardHistoryService: ObservableObject {
         let panel = ensurePanel()
         rememberPasteTarget()
         refreshQuickLayout()
+        ClipboardQuickLibrary.shared.filter = .all
         quickQuery = ""
         clearQuickBatchSelection()
         resetQuickSelection()
@@ -1635,13 +1641,16 @@ final class ClipboardHistoryService: ObservableObject {
     /// The list keeps room for the batch actions and the preview while the
     /// user resizes it. The shelf does not resize.
     private func panelMinimumContentSize() -> NSSize? {
-        quickLayout == .list ? ClipboardHistoryWindowSizing.minimumSize(preview: quickPreviewPresented) : nil
+        quickLayout == .list
+            ? ClipboardHistoryWindowSizing.minimumSize(preview: quickPreviewPresented, sidebar: quickSidebarShown)
+            : nil
     }
 
     private func preferredPanelSize(visibleFrame: NSRect) -> NSSize {
         let defaults = UserDefaults.standard
         return ClipboardHistoryWindowSizing.contentSize(
             preview: quickPreviewPresented,
+            sidebar: quickSidebarShown,
             savedWidth: defaults.double(forKey: DefaultsKey.clipboardHistoryWindowWidth),
             savedHeight: defaults.double(forKey: DefaultsKey.clipboardHistoryWindowHeight),
             visibleFrame: visibleFrame)
@@ -1651,7 +1660,7 @@ final class ClipboardHistoryService: ObservableObject {
         guard quickLayout == .list,
               let size = ClipboardHistoryWindowSizing.savedCompactSize(
                   from: panel.contentRect(forFrameRect: panel.frame).size,
-                  preview: quickPreviewPresented)
+                  preview: quickPreviewPresented, sidebar: quickSidebarShown)
         else { return }
         UserDefaults.standard.set(Double(size.width), forKey: DefaultsKey.clipboardHistoryWindowWidth)
         UserDefaults.standard.set(Double(size.height), forKey: DefaultsKey.clipboardHistoryWindowHeight)
@@ -1813,8 +1822,7 @@ final class ClipboardHistoryService: ObservableObject {
                 self.removeSelectedQuickEntries()
                 return nil
             }
-            if let step = ClipboardHistoryNavigation.step(keyCode: event.keyCode, modifiers: modifiers,
-                                                          key: key, layout: self.quickLayout) {
+            if let step = self.quickNavigationStep(keyCode: event.keyCode, modifiers: modifiers, key: key) {
                 self.moveQuickSelection(step)
                 return nil
             }
@@ -1939,10 +1947,10 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     private var quickBatchEntries: [ClipboardHistoryEntry] {
-        let allIDs = entries.map(\.id)
-        let indexes = ClipboardHistoryBatch.orderedSelectedIndexes(allIDs: allIDs,
+        let ordered = quickBatchOrder
+        let indexes = ClipboardHistoryBatch.orderedSelectedIndexes(allIDs: ordered.map(\.id),
                                                                   selectedIDs: quickBatchEntryIDs)
-        return indexes.map { entries[$0] }
+        return indexes.map { ordered[$0] }
     }
 
     private func quickEntriesForPrimaryAction() -> [ClipboardHistoryEntry] {

@@ -92,7 +92,6 @@ struct ClipboardLibraryMenuItems: View {
     @ObservedObject private var l10n = L10n.shared
 
     private var text: ClipboardLibraryStrings { FeatureStrings.clipboardLibrary(l10n.language) }
-    private var clipboardText: ClipboardFeatureStrings { FeatureStrings.clipboard(l10n.language) }
 
     var body: some View {
         Button(entry.title == nil ? text.addTitle : text.editTitle) {
@@ -109,17 +108,34 @@ struct ClipboardLibraryMenuItems: View {
             Button(text.newTag) { ClipboardLibraryActions.createTag(assigningTo: entry.id, in: window) }
             if !store.tags.isEmpty {
                 Menu(text.editTags) {
-                    ForEach(Array(store.tags.enumerated()), id: \.element.id) { index, tag in
-                        tagEditor(tag, isFirst: index == 0, isLast: index == store.tags.count - 1)
+                    ForEach(store.tags) { tag in
+                        Menu {
+                            ClipboardTagEditorItems(tag: tag, window: window)
+                        } label: {
+                            Label { Text(tag.name) } icon: { Image(nsImage: tag.color.menuSwatch) }
+                        }
+                        .disabled(store.authority != .authoritative)
                     }
                 }
             }
         }
         .disabled(store.authority != .authoritative && store.tags.isEmpty)
     }
+}
 
-    private func tagEditor(_ tag: ClipboardTag, isFirst: Bool, isLast: Bool) -> some View {
-        Menu {
+/// Rename, recolor, reorder and delete one tag: a submenu of a clip's menu,
+/// and a tag row's menu in the history window's sidebar.
+struct ClipboardTagEditorItems: View {
+    let tag: ClipboardTag
+    let window: () -> NSWindow?
+    @ObservedObject private var store = ClipboardTagStore.shared
+    @ObservedObject private var l10n = L10n.shared
+
+    private var text: ClipboardLibraryStrings { FeatureStrings.clipboardLibrary(l10n.language) }
+    private var clipboardText: ClipboardFeatureStrings { FeatureStrings.clipboard(l10n.language) }
+
+    var body: some View {
+        Group {
             Button(text.rename) { ClipboardLibraryActions.renameTag(tag, in: window) }
             Menu(text.color) {
                 ForEach(ClipboardTagColor.allCases, id: \.self) { color in
@@ -130,13 +146,11 @@ struct ClipboardLibraryMenuItems: View {
                 }
             }
             Button(clipboardText.moveUp) { ClipboardLibraryActions.moveTag(tag, by: -1) }
-                .disabled(isFirst)
+                .disabled(store.tags.first?.id == tag.id)
             Button(clipboardText.moveDown) { ClipboardLibraryActions.moveTag(tag, by: 1) }
-                .disabled(isLast)
+                .disabled(store.tags.last?.id == tag.id)
             Divider()
             Button(text.deleteTag, role: .destructive) { ClipboardLibraryActions.deleteTag(tag, in: window) }
-        } label: {
-            Label { Text(tag.name) } icon: { Image(nsImage: tag.color.menuSwatch) }
         }
         .disabled(store.authority != .authoritative)
     }

@@ -821,6 +821,8 @@ def main():
               "    private func selectedQuickIndex(", "    private func promote(",
               "    private func promoteImage(", "    private func promoteFiles(",
               "    private func insertPromoted("])
+          + "".join(declaration("Sources/Vorssaint/Services/Clipboard/ClipboardHistoryService+Library.swift",
+                                prefix) for prefix in ["    var quickListing:", "    var quickBatchOrder:"])
           + "static func sha256Hex(_ data: Data) -> String { data.base64EncodedString() }\n"
           + "enum ClipboardImageStore { static func store(_ data: Data) -> String? { \"stored.png\" } }\n"
           + "func setEntries(_ values: [ClipboardHistoryEntry]) { entries = values }\n"

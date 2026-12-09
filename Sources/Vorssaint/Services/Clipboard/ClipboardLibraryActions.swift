@@ -3,18 +3,6 @@
 
 import AppKit
 
-extension ClipboardHistoryService {
-    /// The listing a surface shows: the search's matches, narrowed and
-    /// ordered by the library query.
-    func libraryEntries(matching query: String, surface: ClipboardHistorySearchSurface,
-                        filter: ClipboardLibraryFilter = .all,
-                        sort: ClipboardLibrarySort = .recent) -> ClipboardLibraryResult {
-        let isSearching = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return ClipboardLibraryQuery.result(searched: filteredEntries(matching: query, surface: surface),
-                                            isSearching: isSearching, filter: filter, sort: sort)
-    }
-}
-
 /// What the title and tag menus do: ask for a name above the surface that
 /// asked, then change the tag store and the history together. A refused
 /// change beeps, the way a note that cannot be kept does.
@@ -51,11 +39,12 @@ enum ClipboardLibraryActions {
     }
 
     /// A new tag, put on the clip it was made from.
-    static func createTag(assigningTo entryID: UUID, in window: @escaping () -> NSWindow?) {
+    /// From a clip's menu the new tag goes on that clip; from the sidebar on none.
+    static func createTag(assigningTo entryID: UUID?, in window: @escaping () -> NSWindow?) {
         DispatchQueue.main.async {
             promptTagName(heading: text.newTagTitle, initial: "", action: text.create, in: window) { name in
                 let tag = try store.create(named: name)
-                setTag(tag.id, assigned: true, on: entryID)
+                if let entryID { setTag(tag.id, assigned: true, on: entryID) }
             }
         }
     }

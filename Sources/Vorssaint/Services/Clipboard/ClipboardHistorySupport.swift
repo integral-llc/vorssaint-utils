@@ -27,23 +27,30 @@ enum ClipboardHistoryWindowSizing {
     static let compactDefault = NSSize(width: 560, height: 420)
     static let compactMinimum = NSSize(width: 560, height: 300)
     static let previewExtra = NSSize(width: 280, height: 80)
+    /// The library sidebar's column, added beside the list rather than taken
+    /// from it, so the batch actions in the footer keep their room.
+    static let sidebarExtraWidth: CGFloat = 180
     /// The cards' shelf: a toolbar row over one row of cards with room for
     /// their shadows and selection ring.
     static let shelfHeight: CGFloat = 335
 
-    static func minimumSize(preview: Bool) -> NSSize {
-        NSSize(width: compactMinimum.width + (preview ? previewExtra.width : 0),
+    static func minimumSize(preview: Bool, sidebar: Bool = false) -> NSSize {
+        NSSize(width: compactMinimum.width + extraWidth(preview: preview, sidebar: sidebar),
                height: compactMinimum.height + (preview ? previewExtra.height : 0))
     }
 
-    static func contentSize(preview: Bool, savedWidth: Double, savedHeight: Double,
+    private static func extraWidth(preview: Bool, sidebar: Bool) -> CGFloat {
+        (preview ? previewExtra.width : 0) + (sidebar ? sidebarExtraWidth : 0)
+    }
+
+    static func contentSize(preview: Bool, sidebar: Bool = false, savedWidth: Double, savedHeight: Double,
                             visibleFrame: NSRect) -> NSSize {
-        let minimum = minimumSize(preview: preview)
+        let minimum = minimumSize(preview: preview, sidebar: sidebar)
         let width = savedWidth.isFinite && savedWidth >= compactMinimum.width
             ? CGFloat(savedWidth) : compactDefault.width
         let height = savedHeight.isFinite && savedHeight >= compactMinimum.height
             ? CGFloat(savedHeight) : compactDefault.height
-        let requested = NSSize(width: width + (preview ? previewExtra.width : 0),
+        let requested = NSSize(width: width + extraWidth(preview: preview, sidebar: sidebar),
                                height: height + (preview ? previewExtra.height : 0))
         return constrainedSize(NSSize(width: max(minimum.width, requested.width),
                                       height: max(minimum.height, requested.height)),
@@ -57,8 +64,8 @@ enum ClipboardHistoryWindowSizing {
                height: min(size.height, max(1, visibleFrame.height - 32)))
     }
 
-    static func savedCompactSize(from contentSize: NSSize, preview: Bool) -> NSSize? {
-        let width = contentSize.width - (preview ? previewExtra.width : 0)
+    static func savedCompactSize(from contentSize: NSSize, preview: Bool, sidebar: Bool = false) -> NSSize? {
+        let width = contentSize.width - extraWidth(preview: preview, sidebar: sidebar)
         let height = contentSize.height - (preview ? previewExtra.height : 0)
         guard width.isFinite, height.isFinite,
               width >= compactMinimum.width, height >= compactMinimum.height else { return nil }

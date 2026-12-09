@@ -576,7 +576,9 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Clipboard/ClipboardTagStore.swift
         Sources/Vorssaint/Services/Clipboard/ClipboardLibraryEditing.swift
         Sources/Vorssaint/Services/Clipboard/ClipboardLibraryQuery.swift
+        Sources/Vorssaint/Services/Clipboard/ClipboardQuickLibrary.swift
         Sources/Vorssaint/Core/ClipboardLibraryStrings.swift
+        Sources/Vorssaint/Core/ClipboardLibraryViewStrings.swift
         Sources/Vorssaint/Services/ThumbnailCache.swift
         Sources/Vorssaint/Core/ColorValue.swift
         Sources/Vorssaint/Services/Clipboard/ClipboardAutoClearSupport.swift
