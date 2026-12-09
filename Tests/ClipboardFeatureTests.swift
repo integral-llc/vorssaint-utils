@@ -2236,7 +2236,8 @@ enum ClipboardFeatureTests {
             let pasteAlreadyPosted: [Bool]
         }
         func run(prepare: (QuickPasteHost) -> Void = { _ in },
-                 duringDelay: (QuickPasteHost) -> Void = { _ in }) -> Run {
+                 duringDelay: (QuickPasteHost) -> Void = { _ in },
+                 stillWanted: @escaping () -> Bool = { true }) -> Run {
             let host = QuickPasteHost()
             host.holdsDelayedWork = true
             host.trusted = true
@@ -2246,10 +2247,10 @@ enum ClipboardFeatureTests {
             prepare(host)
             var outcomes: [ClipboardPasteOutcome] = []
             var pasteAlreadyPosted: [Bool] = []
-            host.copyQuickEntries([ClipboardHistoryEntry(text: "Next")]) { [unowned host] outcome in
+            host.copyQuickEntries([ClipboardHistoryEntry(text: "Next")], didFinish: { [unowned host] outcome in
                 outcomes.append(outcome)
                 pasteAlreadyPosted.append(host.events.contains("paste"))
-            }
+            }, stillWanted: stillWanted)
             host.shelfDidLeave()
             duringDelay(host)
             host.runDelayedWork()
@@ -2270,6 +2271,17 @@ enum ClipboardFeatureTests {
         let busy = run(prepare: { $0.laneIsBusy = true })
         suite.expect(busy.outcomes == [.notPasted] && !busy.events.contains("paste"),
                      "a busy lane keeps the clip next instead of reporting a failure, found \(busy.outcomes)")
+        // The queue's Esc lands inside the 120 ms delay: the caller stops
+        // wanting the paste after the write, before Command-V.
+        var wanted = true
+        let withdrawn = run(duringDelay: { _ in wanted = false }, stillWanted: { wanted })
+        suite.expect(withdrawn.outcomes == [.notPasted] && !withdrawn.events.contains("paste"),
+                     "a paste its caller withdrew during the delay sends no Command-V, found \(withdrawn.events)")
+        let queue = (try? String(contentsOfFile: "Sources/Vorssaint/Services/Clipboard/ClipboardHistoryService+PasteQueue.swift",
+                                 encoding: .utf8)) ?? ""
+        suite.expect(queue.contains("stillWanted: { [weak self] in self?.pasteInFlight == token }")
+                     && queue.contains("pasteInFlight = nil\n        let text = FeatureStrings.clipboardPasteQueue"),
+                     "a queue that ends mid-paste withdraws the paste it started")
     }
 }
 

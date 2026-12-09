@@ -719,8 +719,11 @@ final class ClipboardHistoryService: ObservableObject {
 
     /// `didFinish` is called exactly once, on the main thread, once the paste
     /// has gone out or is known not to; the paste queue learns from it.
+    /// `stillWanted` is asked right before Command-V, so a caller that gave up
+    /// during the delay (a paste queue ended by Esc) sends nothing.
     func copyQuickEntries(_ selectedEntries: [ClipboardHistoryEntry],
-                          didFinish: ((ClipboardPasteOutcome) -> Void)? = nil) {
+                          didFinish: ((ClipboardPasteOutcome) -> Void)? = nil,
+                          stillWanted: @escaping () -> Bool = { true }) {
         let target = pasteTargetApp
         let presentation = quickWindowPresentationID
         hideHistoryWindow()
@@ -739,7 +742,7 @@ final class ClipboardHistoryService: ObservableObject {
                 return
             }
             self.pasteIntoPreviousApp(target, presentation: presentation, changeCount: changeCount,
-                                      didFinish: { didFinish?($0) })
+                                      stillWanted: stillWanted, didFinish: { didFinish?($0) })
         }
     }
 
@@ -1621,6 +1624,7 @@ final class ClipboardHistoryService: ObservableObject {
     /// No target means the window opened over Vorssaint itself or an app
     /// without a Dock icon, where a pick is only a copy and stays silent.
     private func pasteIntoPreviousApp(_ app: NSRunningApplication?, presentation: UUID, changeCount: Int,
+                                      stillWanted: @escaping () -> Bool = { true },
                                       didFinish: @escaping (ClipboardPasteOutcome) -> Void = { _ in }) {
         guard let app, presentation == quickWindowPresentationID else { return didFinish(.notPasted) }
         guard !app.isTerminated else {
@@ -1650,7 +1654,8 @@ final class ClipboardHistoryService: ObservableObject {
                     return didFinish(.notPasted)
                 }
                 self.readPasteboardChangeCount { count in
-                    guard count == changeCount, self.pasteStillLands(in: app, presentation: presentation) else {
+                    guard count == changeCount, stillWanted(),
+                          self.pasteStillLands(in: app, presentation: presentation) else {
                         return didFinish(.notPasted)
                     }
                     Self.postPasteShortcut(to: app.processIdentifier)

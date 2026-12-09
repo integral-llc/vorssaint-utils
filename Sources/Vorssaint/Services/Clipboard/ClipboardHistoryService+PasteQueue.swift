@@ -129,9 +129,11 @@ final class ClipboardPasteQueueService {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.inFlightLimit) { [weak self] in
             if self?.pasteInFlight == token { self?.pasteInFlight = nil }
         }
-        history.copyQuickEntries([step.entry]) { [weak self] outcome in
+        // A queue that ends during the paste delay (Esc, a lock) clears the
+        // token, and the clip it already wrote stays on the clipboard unpasted.
+        history.copyQuickEntries([step.entry], didFinish: { [weak self] outcome in
             self?.pasteFinished(step, outcome: outcome, token: token)
-        }
+        }, stillWanted: { [weak self] in self?.pasteInFlight == token })
     }
 
     private func pasteFinished(_ step: ClipboardPasteQueue.Step, outcome: ClipboardPasteOutcome, token: UUID) {
