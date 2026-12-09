@@ -4,129 +4,132 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// Reads a drop's providers off the main thread, then hands what they held
-/// back on the main thread.
+/// Reads a drop's providers into the representations a copy is read from.
+/// History then puts them on a private pasteboard and reads that exactly as it
+/// reads a copy, so the drop path keeps no capture rules of its own.
 enum ClipboardDropLoader {
-    /// True when the drop is taken up; `deliver` gets what loaded on the main
-    /// queue once every item has. The advertised identifiers decide first, so
-    /// nothing of a drop marked secret or throwaway is ever read.
-    static func accept(_ providers: [NSItemProvider],
-                       deliver: @escaping (ClipboardDragBridge.Dropped) -> Void) -> Bool {
+    /// One dragged item: what it offered of the kinds history reads, in the
+    /// order its app registered them.
+    struct Item: Equatable {
+        struct Representation: Equatable {
+            let type: String
+            let data: Data
+        }
+
+        var representations: [Representation]
+    }
+
+    /// The kinds a copy is read from. Everything else an item offers is left
+    /// unread.
+    private static let readTypes: [UTType] = [.url, .text, .image]
+
+    /// True when the drop is taken up. `deliver` gets the items on the main
+    /// queue once every load is in, or nil when any representation history
+    /// reads could not be loaded: a drop judged on part of what it carries
+    /// could keep what its missing part would have refused. The advertised
+    /// identifiers decide first, so nothing of a drop marked secret or
+    /// throwaway is ever read.
+    static func accept(_ providers: [NSItemProvider], deliver: @escaping ([Item]?) -> Void) -> Bool {
         let types = providers.flatMap(\.registeredTypeIdentifiers)
         guard !providers.isEmpty, ClipboardDragBridge.admitsDrop(types) else { return false }
-        let collector = Collector(typeIdentifiers: types)
+        let readable = providers.map(readableTypes(of:))
+        let collector = Collector(readable)
         let group = DispatchGroup()
-        for (index, provider) in providers.enumerated() { collector.load(provider, at: index, in: group) }
-        group.notify(queue: .main) { deliver(collector.dropped) }
+        // Every load starts here, while performDrop runs: another app's drop
+        // can only be read until it returns.
+        for (index, provider) in providers.enumerated() {
+            for (slot, type) in readable[index].enumerated() {
+                collector.load(type, from: provider, into: (index, slot), in: group)
+            }
+        }
+        group.notify(queue: .main) { deliver(collector.items) }
         return true
+    }
+
+    private static func readableTypes(of provider: NSItemProvider) -> [String] {
+        provider.registeredTypeIdentifiers.filter { identifier in
+            guard let type = UTType(identifier) else { return false }
+            return readTypes.contains { type.conforms(to: $0) }
+        }
+    }
+
+    /// Whether any item is a file, as a copy's reader would see it.
+    static func carriesFiles(_ items: [Item]) -> Bool {
+        items.contains { normalized($0, convertedPNG: { _ in nil }).representations
+            .contains { $0.type == UTType.fileURL.identifier } }
+    }
+
+    /// A private pasteboard holding `items`, one pasteboard item each, for the
+    /// caller to read and release. `convertedPNG` turns a picture offered in
+    /// neither PNG nor TIFF, which a copy's reader skips, into PNG.
+    static func pasteboard(holding items: [Item], convertedPNG: (Data) -> Data?) -> NSPasteboard {
+        let pasteboard = NSPasteboard.withUniqueName()
+        pasteboard.clearContents()
+        pasteboard.writeObjects(items.map { pasteboardItem(normalized($0, convertedPNG: convertedPNG)) })
+        return pasteboard
+    }
+
+    private static func pasteboardItem(_ item: Item) -> NSPasteboardItem {
+        let pasteboardItem = NSPasteboardItem()
+        for representation in item.representations {
+            pasteboardItem.setData(representation.data, forType: NSPasteboard.PasteboardType(representation.type))
+        }
+        return pasteboardItem
+    }
+
+    /// Fills in what a copy's reader looks for but the item offered under
+    /// another name: a file given only as a plain link, a picture in a format
+    /// other than PNG or TIFF.
+    static func normalized(_ item: Item, convertedPNG: (Data) -> Data?) -> Item {
+        var result = item
+        let types = Set(item.representations.map(\.type))
+        if !types.contains(UTType.fileURL.identifier),
+           let link = item.representations.first(where: { $0.type == UTType.url.identifier }),
+           URL(dataRepresentation: link.data, relativeTo: nil)?.isFileURL == true {
+            result.representations.append(.init(type: UTType.fileURL.identifier, data: link.data))
+        }
+        let bitmaps = [UTType.png.identifier, UTType.tiff.identifier]
+        if bitmaps.allSatisfy({ !types.contains($0) }),
+           let picture = item.representations.first(where: { UTType($0.type)?.conforms(to: .image) == true }),
+           let png = convertedPNG(picture.data) {
+            result.representations.append(.init(type: UTType.png.identifier, data: png))
+        }
+        return result
     }
 
     private final class Collector {
         private let lock = NSLock()
-        private var value: ClipboardDragBridge.Dropped
-        /// Keyed by the item's place in the drop: the loads finish in any
-        /// order, and the clip keeps the order things were dragged in.
-        private var files: [Int: URL] = [:]
-        private var links: [Int: URL] = [:]
-        private var texts: [Int: String] = [:]
+        /// One slot per representation, by item and then registration order:
+        /// the loads finish in any order and the items keep the drag's.
+        private var slots: [[Item.Representation?]]
+        private var failed = false
 
-        init(typeIdentifiers: [String]) {
-            value = ClipboardDragBridge.Dropped(typeIdentifiers: typeIdentifiers)
+        init(_ types: [[String]]) {
+            slots = types.map { Array(repeating: nil, count: $0.count) }
         }
 
-        var dropped: ClipboardDragBridge.Dropped {
+        var items: [Item]? {
             lock.lock(); defer { lock.unlock() }
-            var result = value
-            result.fileURLs = files.sorted { $0.key < $1.key }.map(\.value)
-            for index in Set(links.keys).union(texts.keys).sorted() where files[index] == nil {
-                guard let link = links[index] else {
-                    if let text = texts[index] { result.texts.append(text) }
-                    continue
-                }
-                result.webURLs.append(link)
-                // A link that is not a web link is kept as text, as a copy of
-                // it is: its item's own string when it has one, else the URL's.
-                if !ClipboardDragBridge.isWebURL(link) { result.texts.append(texts[index] ?? link.absoluteString) }
-            }
-            return result
+            guard !failed else { return nil }
+            return slots.map { Item(representations: $0.compactMap { $0 }) }
         }
 
-        private func update(_ change: (inout ClipboardDragBridge.Dropped) -> Void) {
-            lock.lock(); defer { lock.unlock() }
-            change(&value)
-        }
-
-        func load(_ provider: NSItemProvider, at index: Int, in group: DispatchGroup) {
-            if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                group.enter()
-                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier) { [self] item, _ in
-                    defer { group.leave() }
-                    guard let url = Self.fileURL(from: item) else {
-                        update { $0.unreadableFiles += 1 }
-                        return
-                    }
-                    lock.lock(); files[index] = url; lock.unlock()
-                }
-                return
-            }
-            // A spreadsheet's cells carry a picture of themselves; read both,
-            // so the cells decide as they do for a copy.
-            if provider.hasItemConformingToTypeIdentifier(UTType.tabSeparatedText.identifier) {
-                loadCells(provider, in: group)
-            }
-            if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-                loadImage(provider, in: group)
-            } else if provider.canLoadObject(ofClass: URL.self) {
-                loadLink(provider, at: index, in: group)
-            } else if provider.canLoadObject(ofClass: String.self) {
-                loadText(provider, at: index, in: group)
-            }
-        }
-
-        private func loadCells(_ provider: NSItemProvider, in group: DispatchGroup) {
-            let utf8 = provider.hasItemConformingToTypeIdentifier(UTType.utf8TabSeparatedText.identifier)
-            let identifier = (utf8 ? UTType.utf8TabSeparatedText : UTType.tabSeparatedText).identifier
+        func load(_ type: String, from provider: NSItemProvider, into place: (item: Int, slot: Int),
+                  in group: DispatchGroup) {
             group.enter()
-            _ = provider.loadDataRepresentation(forTypeIdentifier: identifier) { [self] data, _ in
+            let store: (Data?) -> Void = { [self] data in
                 defer { group.leave() }
-                guard let cells = data.flatMap({ String(data: $0, encoding: .utf8) }),
-                      cells.rangeOfCharacter(from: .whitespacesAndNewlines.inverted) != nil else { return }
-                update { $0.cellText = cells }
-            }
-        }
-
-        private func loadText(_ provider: NSItemProvider, at index: Int, in group: DispatchGroup) {
-            group.enter()
-            _ = provider.loadObject(ofClass: String.self) { [self] text, _ in
-                defer { group.leave() }
-                guard let text else { return }
-                lock.lock(); texts[index] = text; lock.unlock()
-            }
-        }
-
-        /// The item's text is asked for beside its URL, not once the URL is
-        /// in: another app's drop can only be read while `performDrop` runs.
-        private func loadLink(_ provider: NSItemProvider, at index: Int, in group: DispatchGroup) {
-            group.enter()
-            _ = provider.loadObject(ofClass: URL.self) { [self] url, _ in
-                defer { group.leave() }
-                guard let url else { return }
                 lock.lock(); defer { lock.unlock() }
-                // A file can come as a plain link; it is still one of the
-                // drop's files, in its place, as a copy reads it.
-                if url.isFileURL { files[index] = url } else { links[index] = url }
+                if let data { slots[place.item][place.slot] = .init(type: type, data: data) } else { failed = true }
             }
-            if provider.canLoadObject(ofClass: String.self) { loadText(provider, at: index, in: group) }
-        }
-
-        private func loadImage(_ provider: NSItemProvider, in group: DispatchGroup) {
-            let isPNG = provider.hasItemConformingToTypeIdentifier(UTType.png.identifier)
-            let identifier = isPNG ? UTType.png.identifier : UTType.image.identifier
-            group.enter()
-            _ = provider.loadDataRepresentation(forTypeIdentifier: identifier) { [self] data, _ in
-                defer { group.leave() }
-                guard let data else { return }
-                update { if isPNG { $0.pngData = data } else { $0.otherImageData = data } }
+            // A file URL can come back as the URL object rather than its
+            // bytes, so it is asked for as an item.
+            if type == UTType.fileURL.identifier {
+                provider.loadItem(forTypeIdentifier: type) { item, _ in
+                    store(Self.fileURL(from: item).map { Data($0.absoluteString.utf8) })
+                }
+            } else {
+                _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in store(data) }
             }
         }
 

@@ -52,10 +52,11 @@ enum ClipboardCaptureRestoreTests {
         var capturedImageSizes: [CGSize] = []
         var capturedFilePaths: [String] = []
         static func sha256Hex(_ data: Data) -> String { data.base64EncodedString() }
-        func promoteFiles(_ paths: [String], source: String?, keepsSource: Bool) {
+        func promoteFiles(_ paths: [String], source: String?, keepsSource: Bool, origin: ClipboardClipOrigin? = nil) {
             capturedFilePaths = paths
         }
-        func promoteImage(_ image: (data: Data, width: Int, height: Int), source: String?, keepsSource: Bool) {
+        func promoteImage(_ image: (data: Data, width: Int, height: Int), source: String?, keepsSource: Bool,
+                          origin: ClipboardClipOrigin? = nil) {
             capturedImageSizes.append(CGSize(width: image.width, height: image.height))
         }
     }

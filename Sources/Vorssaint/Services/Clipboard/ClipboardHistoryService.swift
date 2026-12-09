@@ -976,8 +976,10 @@ final class ClipboardHistoryService: ObservableObject {
 
     /// Runs on the shared pasteboard lane: everything in here may block behind
     /// the pasteboard server, which is exactly why it stays off the main thread.
-    private static func readPasteboard(includeImagesFiles: Bool, includeRichText: Bool) -> CapturedContent? {
-        let pasteboard = NSPasteboard.general
+    /// A drop is read here too, off a private pasteboard holding its items, so
+    /// a drop and a copy of the same thing are judged alike.
+    private static func readPasteboard(_ pasteboard: NSPasteboard = NSPasteboard.general,
+                                       includeImagesFiles: Bool, includeRichText: Bool) -> CapturedContent? {
         // An app can mark what it puts on the pasteboard as a secret, which is
         // what the apps that keep passwords do when they hand one over. Said
         // that plainly by the app itself, it is taken at its word and the
@@ -1072,30 +1074,55 @@ final class ClipboardHistoryService: ObservableObject {
         return isNew ? entries.first { $0.kind == .image && $0.imageHash == hash }?.id : nil
     }
 
-    /// Something dropped onto a history surface, through the same rules a copy
-    /// faces. Not a pasteboard copy: nothing is announced and the menu bar
-    /// preview is left alone. Main thread. False when a rule refused it.
-    @discardableResult
-    func addDropped(_ dropped: ClipboardDragBridge.Dropped) -> Bool {
-        let defaults = UserDefaults.standard
-        let rules = ClipboardDragBridge.Rules(
-            historyEnabled: isRunning,
-            keepsImagesFiles: defaults.bool(forKey: DefaultsKey.clipboardHistoryIncludeImagesFiles),
-            filtersSensitiveText: defaults.bool(forKey: DefaultsKey.clipboardHistoryFilterSensitiveText),
-            maxCharacters: ClipboardHistoryEditing.maxCharacters,
-            maxFiles: Self.maxCopiedFiles,
-            storableImage: { png, other in
-                Self.storableImage(png: png, other: other).map {
-                    ClipboardDragBridge.DroppedImage(data: $0.data, width: $0.width, height: $0.height)
-                }
-            })
-        guard let content = ClipboardDragBridge.content(from: dropped, rules: rules) else { return false }
-        // A saved clip keeps the app it came from when the same thing is dropped again.
+    /// Something dropped onto a history surface, added as a copy of the same
+    /// items would be. Not a pasteboard copy: nothing is announced and the menu
+    /// bar preview is left alone. Main thread; `completion` gets false on the
+    /// main queue when nothing was kept, so the drop is refused aloud.
+    func addDropped(_ items: [ClipboardDropLoader.Item], completion: @escaping (Bool) -> Void) {
+        guard isRunning else { return completion(false) }
+        // The private pasteboard is still the pasteboard server, so off main.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let content = Self.readDropped(items)
+            DispatchQueue.main.async { completion(self?.keepDropped(content) ?? false) }
+        }
+    }
+
+    /// Images and files are read whatever the toggle says, so that with it off
+    /// such a drop is refused outright rather than kept as its textual
+    /// leftovers; `keepDropped` applies the toggle. Formatting is left behind,
+    /// as a drop never kept it.
+    private static func readDropped(_ items: [ClipboardDropLoader.Item]) -> CapturedContent? {
+        let pasteboard = ClipboardDropLoader.pasteboard(holding: items) { storableImage(png: nil, other: $0)?.data }
+        defer { pasteboard.releaseGlobally() }
+        let content = readPasteboard(pasteboard, includeImagesFiles: true, includeRichText: false)
+        // A drop of files is kept as those files or not at all, never as
+        // their names, even past the file limit.
+        if ClipboardDropLoader.carriesFiles(items) {
+            switch content {
+            case .files?, .image?: break
+            default: return nil
+            }
+        }
+        return content
+    }
+
+    /// A saved clip keeps the app it came from when the same thing is dropped again.
+    private func keepDropped(_ content: CapturedContent?) -> Bool {
+        guard isRunning, let content else { return false }
+        let keepsImagesFiles = UserDefaults.standard.bool(forKey: DefaultsKey.clipboardHistoryIncludeImagesFiles)
         switch content {
-        case .text(let text): promote(text, source: nil, keepsSource: true, origin: .dropped)
-        case .image(let image):
-            promoteImage((image.data, image.width, image.height), source: nil, keepsSource: true, origin: .dropped)
-        case .files(let paths): promoteFiles(paths, source: nil, keepsSource: true, origin: .dropped)
+        case .transient:
+            return false
+        case let .image(image, containsSensitiveText):
+            guard keepsImagesFiles, !(containsSensitiveText && UserDefaults.standard.bool(
+                forKey: DefaultsKey.clipboardHistoryFilterSensitiveText)) else { return false }
+            promoteImage(image, source: nil, keepsSource: true, origin: .dropped)
+        case .files(let paths):
+            guard keepsImagesFiles else { return false }
+            promoteFiles(paths, source: nil, keepsSource: true, origin: .dropped)
+        case .text(let text, _, _):
+            guard keepsText(text) else { return false }
+            promote(text, source: nil, keepsSource: true, origin: .dropped)
         }
         return true
     }
@@ -1167,14 +1194,7 @@ final class ClipboardHistoryService: ObservableObject {
 
     private func promote(_ text: String, rich: ClipboardRichTextPayload? = nil, source: String?, keepsSource: Bool,
                          origin: ClipboardClipOrigin? = nil) {
-        guard text.count <= ClipboardHistoryEditing.maxCharacters else { return }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if UserDefaults.standard.bool(forKey: DefaultsKey.clipboardHistoryFilterSensitiveText),
-           looksSensitive(trimmed) {
-            return
-        }
-
+        guard keepsText(text) else { return }
         let existing = entries.first(where: { $0.kind == .text && $0.text == text })
         entries.removeAll { $0.kind == .text && $0.text == text }
         var copied = ClipboardRichText.recopied(existing, text: text, rich: rich, among: entries,
@@ -1188,6 +1208,16 @@ final class ClipboardHistoryService: ObservableObject {
         normalizeEntryOrder()
         trimToLimit()
         save()
+    }
+
+    /// What any text clip must pass: within the length cap, not blank, and
+    /// not filtered as sensitive.
+    private func keepsText(_ text: String) -> Bool {
+        guard text.count <= ClipboardHistoryEditing.maxCharacters else { return false }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty
+            && !(UserDefaults.standard.bool(forKey: DefaultsKey.clipboardHistoryFilterSensitiveText)
+                 && looksSensitive(trimmed))
     }
 
     func trimToLimit() {

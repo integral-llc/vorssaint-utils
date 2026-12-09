@@ -791,9 +791,11 @@ def main():
                                    "    static func storableImage(",
                                    "    private static func webURLString(", "    private static func isWebURL("])
           + declaration(clipboard, "    @Published private(set) var entries:")
-          + "".join(declaration(clipboard, prefix).replace("private ", "", 1) for prefix in [
+          + "".join(declaration(clipboard, prefix).replace("private ", "", 1)
+                    .replace("_ pasteboard: NSPasteboard =", "_ pasteboard: AppKit.NSPasteboard =") for prefix in [
               "    private enum CapturedContent", "    private func captureIfChanged(",
               "    private static func readPasteboard(", "    private func matchingEntry(",
+              "    private static func readDropped(", "    private func keepDropped(", "    private func keepsText(",
               "    private func stop()", "    private func promote(", "    private func touch(",
               "    private var firstRecentIndex:", "    private func normalizeEntryOrder(",
               "    private func insertPromoted("])
@@ -823,7 +825,7 @@ def main():
               "    func resetQuickSelection(", "    func clearQuickBatchSelection(",
               "    func selectQuickEntry(",
               "    private var quickBatchEntries:", "    func quickEntriesForPrimaryAction(",
-              "    private func selectedQuickIndex(", "    private func promote(",
+              "    private func selectedQuickIndex(", "    private func promote(", "    private func keepsText(",
               "    private func promoteImage(", "    private func promoteFiles(",
               "    private func insertPromoted("])
           + "".join(declaration("Sources/Vorssaint/Services/Clipboard/ClipboardHistoryService+Library.swift",

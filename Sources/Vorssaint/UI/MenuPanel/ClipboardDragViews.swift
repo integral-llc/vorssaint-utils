@@ -76,8 +76,11 @@ private struct ClipboardDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         isTargeted = false
-        return ClipboardDropLoader.accept(info.itemProviders(for: [.item])) { dropped in
-            if !ClipboardHistoryService.shared.addDropped(dropped) { NSSound.beep() }
+        return ClipboardDropLoader.accept(info.itemProviders(for: [.item])) { items in
+            guard let items else { return NSSound.beep() }
+            ClipboardHistoryService.shared.addDropped(items) { kept in
+                if !kept { NSSound.beep() }
+            }
         }
     }
 }

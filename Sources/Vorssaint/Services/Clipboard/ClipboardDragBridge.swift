@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 
 /// The pure half of dragging clips out of history and dropping things in.
 /// Out: the drag is built from the same `ClipboardHistoryWrite` a paste
-/// writes, so a drag and a paste never disagree. In: dropped items pass the
-/// capture rules a copy does, with the preference values injected.
+/// writes, so a drag and a paste never disagree. In: which drags may land;
+/// what they add is read as a copy is, through `ClipboardDropLoader`.
 enum ClipboardDragBridge {
     /// Marks a drag that started in a history surface, so dropping a clip back
     /// onto the history does not add it a second time.
@@ -88,25 +88,6 @@ enum ClipboardDragBridge {
 
     // MARK: In
 
-    /// Everything the providers of one drop held, by kind.
-    struct Dropped: Equatable {
-        /// In the order the files were dragged.
-        var fileURLs: [URL] = []
-        /// Advertised files that could not be resolved. Any refuses the drop:
-        /// a clip short of a file the user dragged would pass for the whole set.
-        var unreadableFiles = 0
-        var pngData: Data?
-        var otherImageData: Data?
-        var webURLs: [URL] = []
-        var texts: [String] = []
-        /// Spreadsheet cells offered as tabular text, which a copy weighs
-        /// before the picture of them that rides along.
-        var cellText: String?
-        /// Every type the providers registered, so a drop can be refused for
-        /// the concealed and transient marks exactly as a copy is.
-        var typeIdentifiers: [String] = []
-    }
-
     /// Marks that refuse a drop before any of it is read: history's own clips,
     /// and what the source app marked secret, throwaway or made up, which a
     /// copy is never kept for either.
@@ -130,77 +111,4 @@ enum ClipboardDragBridge {
     }
 
     static let dropTypes: [UTType] = [.fileURL, .image, .url, .plainText]
-
-    struct DroppedImage: Equatable {
-        let data: Data
-        let width: Int
-        let height: Int
-    }
-
-    enum Content: Equatable {
-        case text(String)
-        case image(DroppedImage)
-        case files([String])
-    }
-
-    /// The capture preferences and limits a copy faces, as values.
-    struct Rules {
-        var historyEnabled: Bool
-        var keepsImagesFiles: Bool
-        var filtersSensitiveText: Bool
-        var maxCharacters: Int
-        var maxFiles: Int
-        var storableImage: (_ png: Data?, _ other: Data?) -> DroppedImage?
-    }
-
-    /// Nil refuses the drop. Files, then cells, then a picture, then text decide the kind,
-    /// as a copy's richest content does; one that fails its rule is refused
-    /// outright rather than stored as its textual leftovers (a dropped file's
-    /// name must not become a text clip).
-    static func content(from dropped: Dropped, rules: Rules) -> Content? {
-        guard rules.historyEnabled,
-              !dropped.typeIdentifiers.contains(where: refusingTypeIdentifiers.contains) else { return nil }
-        guard dropped.unreadableFiles == 0 else { return nil }
-        if !dropped.fileURLs.isEmpty { return files(dropped.fileURLs, rules: rules) }
-        if let cells = dropped.cellText { return cellContent(cells, in: dropped, rules: rules) }
-        if dropped.pngData != nil || dropped.otherImageData != nil { return image(from: dropped, rules: rules) }
-        let web = dropped.webURLs.first { isWebURL($0) }?.absoluteString
-        // A link that is not a web link (mailto:, ftp:) is kept as its text,
-        // as a copy of it would.
-        return text(dropped.texts.first ?? dropped.webURLs.first?.absoluteString, webURL: web, rules: rules)
-    }
-
-    /// As a copy decides cells: they are the clip when they fit, and the
-    /// preview stands in only for cells too long to keep, and then only when
-    /// the cells would pass the sensitive filter themselves.
-    private static func cellContent(_ cells: String, in dropped: Dropped, rules: Rules) -> Content? {
-        if cells.count <= rules.maxCharacters { return text(cells, webURL: nil, rules: rules) }
-        let sensitive = ClipboardHistorySensitiveText.looksSensitive(cells.trimmingCharacters(in: .whitespacesAndNewlines))
-        guard !(rules.filtersSensitiveText && sensitive) else { return nil }
-        return image(from: dropped, rules: rules)
-    }
-
-    private static func image(from dropped: Dropped, rules: Rules) -> Content? {
-        guard rules.keepsImagesFiles,
-              let image = rules.storableImage(dropped.pngData, dropped.otherImageData) else { return nil }
-        return .image(image)
-    }
-
-    private static func files(_ urls: [URL], rules: Rules) -> Content? {
-        guard rules.keepsImagesFiles, urls.count <= rules.maxFiles else { return nil }
-        let paths = urls.filter(\.isFileURL).map { $0.standardizedFileURL.path }
-        return paths.count == urls.count ? .files(paths) : nil
-    }
-
-    private static func text(_ plain: String?, webURL web: String?, rules: Rules) -> Content? {
-        guard let text = ClipboardHistoryPasteboardText.preferredText(webURLString: web, plainText: plain),
-              !text.isEmpty, text.count <= rules.maxCharacters else { return nil }
-        if rules.filtersSensitiveText, ClipboardHistorySensitiveText.looksSensitive(text) { return nil }
-        return .text(text)
-    }
-
-    static func isWebURL(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased() else { return false }
-        return (scheme == "http" || scheme == "https") && url.host != nil
-    }
 }
