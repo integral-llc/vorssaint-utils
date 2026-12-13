@@ -103,6 +103,9 @@ extension FeatureStrings {
     static func tvCast(_ language: AppLanguage) -> TVCastStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru

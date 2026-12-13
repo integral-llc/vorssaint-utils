@@ -34,6 +34,17 @@ extension FeatureStrings {
                 kindFixed: "Fixed",
                 updated: "Updated",
                 chooseFeatureHint: "Choose a feature to see what changed in it.")
+        case .nl:
+            return WhatsNewStrings(
+                updatedFromFormat: "Bijgewerkt vanaf %@",
+                newFeatures: "Nieuwe functies",
+                yourFeatures: "Je functies",
+                notInstalled: "Niet geïnstalleerd",
+                kindNew: "Nieuw",
+                kindChanged: "Gewijzigd",
+                kindFixed: "Opgelost",
+                updated: "Bijgewerkt",
+                chooseFeatureHint: "Kies een functie om te zien wat er is gewijzigd.")
         case .ptBR:
             return WhatsNewStrings(
                 updatedFromFormat: "Atualizado da versão %@",
@@ -78,6 +89,17 @@ extension FeatureStrings {
                 kindFixed: "Correcciones",
                 updated: "Actualizada",
                 chooseFeatureHint: "Elige una función para ver sus cambios.")
+        case .ca:
+            return WhatsNewStrings(
+                updatedFromFormat: "Actualitzat des de %@",
+                newFeatures: "Funcions noves",
+                yourFeatures: "Les teves funcions",
+                notInstalled: "No instal·lades",
+                kindNew: "Novetats",
+                kindChanged: "Canvis",
+                kindFixed: "Correccions",
+                updated: "Actualitzat",
+                chooseFeatureHint: "Tria una funció per veure què hi ha canviat.")
         case .sk:
             return WhatsNewStrings(
                 updatedFromFormat: "Aktualizované z verzie %@",
@@ -89,6 +111,17 @@ extension FeatureStrings {
                 kindFixed: "Opravené",
                 updated: "Aktualizované",
                 chooseFeatureHint: "Vyberte funkciu a pozrite si, čo sa v nej zmenilo.")
+        case .cs:
+            return WhatsNewStrings(
+                updatedFromFormat: "Aktualizováno z verze %@",
+                newFeatures: "Nové funkce",
+                yourFeatures: "Vaše funkce",
+                notInstalled: "Nenainstalováno",
+                kindNew: "Nové",
+                kindChanged: "Změněno",
+                kindFixed: "Opraveno",
+                updated: "Aktualizováno",
+                chooseFeatureHint: "Vyberte funkci a podívejte se, co se v ní změnilo.")
         case .de:
             return WhatsNewStrings(
                 updatedFromFormat: "Aktualisiert von Version %@",

@@ -19,6 +19,9 @@ extension FeatureStrings {
     static func clipboardClipShortcuts(_ language: AppLanguage) -> ClipboardClipShortcutStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -42,6 +45,24 @@ extension ClipboardClipShortcutStrings {
         rowLabel: "Global shortcut",
         rowHelp: "Pastes this clip in any app, without opening history.",
         sidebarRow: "Shortcuts"
+    )
+
+    static let nl = ClipboardClipShortcutStrings(
+        rowLabel: "Algemene sneltoets",
+        rowHelp: "Plakt dit fragment in elke app zonder de geschiedenis te openen.",
+        sidebarRow: "Sneltoetsen"
+    )
+
+    static let ca = ClipboardClipShortcutStrings(
+        rowLabel: "Drecera global",
+        rowHelp: "Enganxa aquest retall en qualsevol aplicació sense obrir l’historial.",
+        sidebarRow: "Dreceres"
+    )
+
+    static let cs = ClipboardClipShortcutStrings(
+        rowLabel: "Globální zkratka",
+        rowHelp: "Vloží tuto položku v libovolné aplikaci bez otevření historie.",
+        sidebarRow: "Zkratky"
     )
 
     static let ptBR = ClipboardClipShortcutStrings(

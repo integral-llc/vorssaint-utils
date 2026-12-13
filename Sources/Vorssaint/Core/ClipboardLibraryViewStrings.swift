@@ -59,6 +59,9 @@ extension FeatureStrings {
     static func clipboardLibraryView(_ language: AppLanguage) -> ClipboardLibraryViewStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -85,6 +88,33 @@ extension ClipboardLibraryViewStrings {
         sortMostUsed: "Most Used", sortTitle: "Title A-Z", density: "Density", rows: "Rows", grid: "Grid",
         settingsSidebar: "Show sidebar in list view", settingsDensity: "List view density",
         settingsSort: "Sort list view by"
+    )
+
+    static let nl = ClipboardLibraryViewStrings(
+        showSidebar: "Toon navigatiekolom", hideSidebar: "Verberg navigatiekolom", types: "Typen", allClips: "Alle fragmenten",
+        text: "Tekst", richText: "Opgemaakte tekst", links: "Links", images: "Afbeeldingen", files: "Bestanden", colors: "Kleuren", apps: "Apps",
+        sortBy: "Sorteer op", sortRecent: "Recent gekopieerd", sortFirstCopied: "Eerst gekopieerd",
+        sortMostUsed: "Meest gebruikt", sortTitle: "Titel A-Z", density: "Weergave", rows: "Rijen", grid: "Raster",
+        settingsSidebar: "Toon navigatiekolom in lijstweergave", settingsDensity: "Dichtheid lijstweergave",
+        settingsSort: "Sorteer lijstweergave op"
+    )
+
+    static let ca = ClipboardLibraryViewStrings(
+        showSidebar: "Mostra la barra lateral", hideSidebar: "Amaga la barra lateral", types: "Tipus", allClips: "Tots els retalls",
+        text: "Text", richText: "Text amb format", links: "Enllaços", images: "Imatges", files: "Fitxers", colors: "Colors", apps: "Aplicacions",
+        sortBy: "Ordena per", sortRecent: "Copiats recentment", sortFirstCopied: "Primera còpia",
+        sortMostUsed: "Més utilitzats", sortTitle: "Títol A-Z", density: "Densitat", rows: "Files", grid: "Graella",
+        settingsSidebar: "Mostra la barra lateral a la vista de llista", settingsDensity: "Densitat de la vista de llista",
+        settingsSort: "Ordena la vista de llista per"
+    )
+
+    static let cs = ClipboardLibraryViewStrings(
+        showSidebar: "Zobrazit boční panel", hideSidebar: "Skrýt boční panel", types: "Typy", allClips: "Všechny položky",
+        text: "Text", richText: "Formátovaný text", links: "Odkazy", images: "Obrázky", files: "Soubory", colors: "Barvy", apps: "Aplikace",
+        sortBy: "Seřadit podle", sortRecent: "Naposledy zkopírované", sortFirstCopied: "První zkopírování",
+        sortMostUsed: "Nejpoužívanější", sortTitle: "Název A–Z", density: "Hustota", rows: "Řádky", grid: "Mřížka",
+        settingsSidebar: "Zobrazit boční panel v seznamu", settingsDensity: "Hustota seznamu",
+        settingsSort: "Seřadit seznam podle"
     )
 
     static let ptBR = ClipboardLibraryViewStrings(

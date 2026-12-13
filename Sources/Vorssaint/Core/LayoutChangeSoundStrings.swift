@@ -12,6 +12,9 @@ extension FeatureStrings {
     static func layoutChangeSound(_ language: AppLanguage) -> LayoutChangeSoundStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -34,6 +37,21 @@ extension LayoutChangeSoundStrings {
     static let enUS = LayoutChangeSoundStrings(
         toggle: "Play a sound when the layout changes",
         caption: "Each layout plays its own sound, so you hear which one you switched to. Plays on the default output device at the main volume."
+    )
+
+    static let nl = LayoutChangeSoundStrings(
+        toggle: "Speel een geluid af bij het wisselen van toetsenbordindeling",
+        caption: "Elke indeling heeft een eigen geluid zodat je hoort welke je hebt gekozen. Het geluid speelt op het standaarduitvoerapparaat met het hoofdvolume."
+    )
+
+    static let ca = LayoutChangeSoundStrings(
+        toggle: "Reprodueix un so en canviar de disposició",
+        caption: "Cada disposició té un so propi perquè puguis sentir quina has triat. Es reprodueix al dispositiu de sortida per omissió amb el volum principal."
+    )
+
+    static let cs = LayoutChangeSoundStrings(
+        toggle: "Přehrát zvuk při změně rozložení",
+        caption: "Každé rozložení má vlastní zvuk, takže poznáte, na které jste přešli. Zvuk se přehraje na výchozím výstupu s hlavní hlasitostí."
     )
 
     static let ptBR = LayoutChangeSoundStrings(

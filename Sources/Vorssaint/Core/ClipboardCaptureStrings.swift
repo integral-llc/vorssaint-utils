@@ -25,6 +25,9 @@ extension FeatureStrings {
     static func clipboardCapture(_ language: AppLanguage) -> ClipboardCaptureStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -53,6 +56,39 @@ extension ClipboardCaptureStrings {
         settingsKeepFormatting: "Keep text formatting",
         settingsReadImageText: "Find text and QR codes in images",
         settingsAddScreenshots: "Add Vorssaint screenshots saved to files"
+    )
+
+    static let nl = ClipboardCaptureStrings(
+        pasteAsPlainText: "Plak als platte tekst",
+        showPlainText: "Toon platte tekst",
+        showFormatted: "Toon opmaak",
+        openLink: "Open link",
+        screenshot: "Schermafbeelding",
+        settingsKeepFormatting: "Behoud tekstopmaak",
+        settingsReadImageText: "Zoek tekst en QR-codes in afbeeldingen",
+        settingsAddScreenshots: "Voeg schermafbeeldingen toe die Vorssaint als bestand bewaart"
+    )
+
+    static let ca = ClipboardCaptureStrings(
+        pasteAsPlainText: "Enganxa com a text sense format",
+        showPlainText: "Mostra el text sense format",
+        showFormatted: "Mostra el format",
+        openLink: "Obre l’enllaç",
+        screenshot: "Captura de pantalla",
+        settingsKeepFormatting: "Conserva el format del text",
+        settingsReadImageText: "Troba text i codis QR a les imatges",
+        settingsAddScreenshots: "Afegeix les captures que el Vorssaint desa com a fitxers"
+    )
+
+    static let cs = ClipboardCaptureStrings(
+        pasteAsPlainText: "Vložit jako prostý text",
+        showPlainText: "Zobrazit prostý text",
+        showFormatted: "Zobrazit formátování",
+        openLink: "Otevřít odkaz",
+        screenshot: "Snímek obrazovky",
+        settingsKeepFormatting: "Zachovat formátování textu",
+        settingsReadImageText: "Vyhledávat v obrázcích text a QR kódy",
+        settingsAddScreenshots: "Přidávat snímky obrazovky, které Vorssaint ukládá do souborů"
     )
 
     static let ptBR = ClipboardCaptureStrings(

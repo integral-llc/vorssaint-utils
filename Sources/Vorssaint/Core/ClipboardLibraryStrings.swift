@@ -58,6 +58,9 @@ extension FeatureStrings {
     static func clipboardLibrary(_ language: AppLanguage) -> ClipboardLibraryStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -89,6 +92,48 @@ extension ClipboardLibraryStrings {
         tagsAccessibilityFormat: "Tags: %@",
         red: "Red", orange: "Orange", yellow: "Yellow", green: "Green", teal: "Teal",
         blue: "Blue", purple: "Purple", pink: "Pink", gray: "Gray"
+    )
+
+    static let nl = ClipboardLibraryStrings(
+        tags: "Tags", newTag: "Nieuwe tag…", newTagTitle: "Nieuwe tag", tagNamePlaceholder: "Tagnaam",
+        create: "Maak aan", editTags: "Wijzig tags", rename: "Wijzig naam…", renameTagTitle: "Wijzig tagnaam",
+        color: "Kleur", tagNameTakenFormat: "Er bestaat al een tag met de naam ‘%@’",
+        deleteTag: "Verwijder tag…", deleteTagTitleFormat: "De tag ‘%@’ verwijderen?",
+        deleteTagMessage: "De fragmenten blijven in de geschiedenis en verliezen alleen deze tag.",
+        deleteTagRemovesFormat: "Fragmenten die alleen door deze tag zijn bewaard en buiten de geschiedenislimiet of bewaartermijn vallen, worden verwijderd: %d.",
+        recoveredTagFormat: "Hersteld %d",
+        addTitle: "Voeg titel toe…", editTitle: "Wijzig titel…", titlePrompt: "Titel",
+        tagsAccessibilityFormat: "Tags: %@",
+        red: "Rood", orange: "Oranje", yellow: "Geel", green: "Groen", teal: "Blauwgroen",
+        blue: "Blauw", purple: "Paars", pink: "Roze", gray: "Grijs"
+    )
+
+    static let ca = ClipboardLibraryStrings(
+        tags: "Etiquetes", newTag: "Etiqueta nova…", newTagTitle: "Etiqueta nova", tagNamePlaceholder: "Nom de l’etiqueta",
+        create: "Crea", editTags: "Edita les etiquetes", rename: "Canvia el nom…", renameTagTitle: "Canvia el nom de l’etiqueta",
+        color: "Color", tagNameTakenFormat: "Ja hi ha una etiqueta amb el nom «%@»",
+        deleteTag: "Elimina l’etiqueta…", deleteTagTitleFormat: "Vols eliminar l’etiqueta «%@»?",
+        deleteTagMessage: "Els retalls es mantenen a l’historial i només perden aquesta etiqueta.",
+        deleteTagRemovesFormat: "S’eliminaran els retalls que només es conservaven per aquesta etiqueta i que superen el límit o el termini de l’historial: %d.",
+        recoveredTagFormat: "Recuperada %d",
+        addTitle: "Afegeix un títol…", editTitle: "Edita el títol…", titlePrompt: "Títol",
+        tagsAccessibilityFormat: "Etiquetes: %@",
+        red: "Vermell", orange: "Taronja", yellow: "Groc", green: "Verd", teal: "Verd blavós",
+        blue: "Blau", purple: "Porpra", pink: "Rosa", gray: "Gris"
+    )
+
+    static let cs = ClipboardLibraryStrings(
+        tags: "Štítky", newTag: "Nový štítek…", newTagTitle: "Nový štítek", tagNamePlaceholder: "Název štítku",
+        create: "Vytvořit", editTags: "Upravit štítky", rename: "Přejmenovat…", renameTagTitle: "Přejmenovat štítek",
+        color: "Barva", tagNameTakenFormat: "Štítek s názvem „%@“ již existuje",
+        deleteTag: "Smazat štítek…", deleteTagTitleFormat: "Smazat štítek „%@“?",
+        deleteTagMessage: "Položky zůstanou v historii a přijdou pouze o tento štítek.",
+        deleteTagRemovesFormat: "Počet položek uchovaných pouze díky tomuto štítku, které překročily limit nebo dobu uchování historie a budou odebrány: %d.",
+        recoveredTagFormat: "Obnovený %d",
+        addTitle: "Přidat název…", editTitle: "Upravit název…", titlePrompt: "Název",
+        tagsAccessibilityFormat: "Štítky: %@",
+        red: "Červená", orange: "Oranžová", yellow: "Žlutá", green: "Zelená", teal: "Modrozelená",
+        blue: "Modrá", purple: "Fialová", pink: "Růžová", gray: "Šedá"
     )
 
     static let ptBR = ClipboardLibraryStrings(

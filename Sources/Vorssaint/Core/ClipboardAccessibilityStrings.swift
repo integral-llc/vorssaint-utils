@@ -66,6 +66,9 @@ extension FeatureStrings {
     static func clipboardAccessibility(_ language: AppLanguage) -> ClipboardAccessibilityStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -92,6 +95,36 @@ extension ClipboardAccessibilityStrings {
         sortFormat: "Sort: %@",
         densitySwitchFormat: "Switch to %@",
         pinned: "Pinned",
+        separator: ", "
+    )
+
+    static let nl = ClipboardAccessibilityStrings(
+        rule: .oneOther,
+        clipsOne: "%d fragment", clipsFew: "%d fragmenten", clipsMany: "%d fragmenten",
+        sidebarRowFormat: "%@, %@",
+        sortFormat: "Sorteer op: %@",
+        densitySwitchFormat: "Schakel over naar %@",
+        pinned: "Vastgemaakt",
+        separator: ", "
+    )
+
+    static let ca = ClipboardAccessibilityStrings(
+        rule: .oneOther,
+        clipsOne: "%d retall", clipsFew: "%d retalls", clipsMany: "%d retalls",
+        sidebarRowFormat: "%@, %@",
+        sortFormat: "Ordena per: %@",
+        densitySwitchFormat: "Canvia a %@",
+        pinned: "Fixat",
+        separator: ", "
+    )
+
+    static let cs = ClipboardAccessibilityStrings(
+        rule: .slovak,
+        clipsOne: "%d položka", clipsFew: "%d položky", clipsMany: "%d položek",
+        sidebarRowFormat: "%@, %@",
+        sortFormat: "Řazení: %@",
+        densitySwitchFormat: "Přepnout na %@",
+        pinned: "Připnuto",
         separator: ", "
     )
 

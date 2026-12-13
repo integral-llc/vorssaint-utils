@@ -17,6 +17,9 @@ extension FeatureStrings {
     static func clipboardDrag(_ language: AppLanguage) -> ClipboardDragStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -40,6 +43,24 @@ extension ClipboardDragStrings {
         dropped: "Dropped",
         dropHint: "Drop to add to history",
         dragHint: "Drag to place this clip in another app"
+    )
+
+    static let nl = ClipboardDragStrings(
+        dropped: "Neergezet",
+        dropHint: "Zet neer om toe te voegen aan de geschiedenis",
+        dragHint: "Sleep dit fragment naar een andere app"
+    )
+
+    static let ca = ClipboardDragStrings(
+        dropped: "Deixat anar",
+        dropHint: "Deixa-ho anar per afegir-ho a l’historial",
+        dragHint: "Arrossega aquest retall a una altra aplicació"
+    )
+
+    static let cs = ClipboardDragStrings(
+        dropped: "Přetaženo",
+        dropHint: "Přetažením přidáte položku do historie",
+        dragHint: "Přetáhněte tuto položku do jiné aplikace"
     )
 
     static let ptBR = ClipboardDragStrings(

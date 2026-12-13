@@ -23,6 +23,9 @@ extension FeatureStrings {
     static func qcControl(_ language: AppLanguage) -> QCControlStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -56,6 +59,54 @@ private extension QCControlStrings {
         noCustomMode: "Free a custom listening mode in the Bose app to adjust this level.",
         noiseCancellation: "Noise cancellation",
         listeningMode: "Listening mode"
+    )
+
+    static let nl = QCControlStrings(
+        description: "Wissel van luistermodus, stel ruisonderdrukking in en bekijk de batterij van je Bose QuietComfort Ultra-koptelefoon.",
+        pair: "Koppel je Bose QuietComfort Ultra in de Bluetooth-instellingen en zoek de koptelefoon hier.",
+        find: "Zoek koptelefoon",
+        choose: "Kies een koptelefoon",
+        checking: "Wachten op Bluetooth…",
+        connecting: "Verbinden met koptelefoon…",
+        permission: "Geef Vorssaint toegang tot Bluetooth in ‘Privacy en beveiliging’.",
+        bluetoothOff: "Schakel Bluetooth in om met je koptelefoon te verbinden.",
+        connectionFailed: "Verbinden mislukt. Controleer of de koptelefoon aanstaat en met deze Mac is verbonden en probeer het opnieuw.",
+        controlFailed: "De koptelefooninstellingen konden niet worden bevestigd. Verbind opnieuw en controleer de huidige modus.",
+        noCustomMode: "Maak een aangepaste luistermodus vrij in de Bose-app om dit niveau aan te passen.",
+        noiseCancellation: "Ruisonderdrukking",
+        listeningMode: "Luistermodus"
+    )
+
+    static let ca = QCControlStrings(
+        description: "Canvia de mode d’escolta, ajusta la cancel·lació de soroll i consulta la bateria dels Bose QuietComfort Ultra.",
+        pair: "Enllaça els Bose QuietComfort Ultra a la configuració del Bluetooth i cerca’ls aquí.",
+        find: "Cerca auriculars",
+        choose: "Tria els auriculars",
+        checking: "En espera del Bluetooth…",
+        connecting: "S’està connectant als auriculars…",
+        permission: "Permet que el Vorssaint utilitzi el Bluetooth a Privacitat i seguretat.",
+        bluetoothOff: "Activa el Bluetooth per connectar els auriculars.",
+        connectionFailed: "No s’ha pogut connectar. Comprova que els auriculars estiguin encesos i connectats a aquest Mac i torna-ho a provar.",
+        controlFailed: "No s’ha pogut confirmar la configuració dels auriculars. Torna’ls a connectar i comprova el mode actual.",
+        noCustomMode: "Allibera un mode d’escolta personalitzat a l’aplicació Bose per ajustar aquest nivell.",
+        noiseCancellation: "Cancel·lació de soroll",
+        listeningMode: "Mode d’escolta"
+    )
+
+    static let cs = QCControlStrings(
+        description: "Přepínejte režimy poslechu, nastavte potlačení hluku a zkontrolujte baterii sluchátek Bose QuietComfort Ultra.",
+        pair: "Spárujte sluchátka Bose QuietComfort Ultra v nastavení Bluetooth a potom je zde vyhledejte.",
+        find: "Vyhledat sluchátka",
+        choose: "Vybrat sluchátka",
+        checking: "Čeká se na Bluetooth…",
+        connecting: "Připojování ke sluchátkům…",
+        permission: "V nastavení Soukromí a zabezpečení povolte aplikaci Vorssaint používat Bluetooth.",
+        bluetoothOff: "Pro připojení sluchátek zapněte Bluetooth.",
+        connectionFailed: "Připojení se nezdařilo. Ověřte, že jsou sluchátka zapnutá a připojená k tomuto Macu, a zkuste to znovu.",
+        controlFailed: "Nastavení sluchátek se nepodařilo potvrdit. Znovu je připojte a ověřte aktuální režim.",
+        noCustomMode: "Pro změnu této úrovně uvolněte v aplikaci Bose vlastní režim poslechu.",
+        noiseCancellation: "Potlačení hluku",
+        listeningMode: "Režim poslechu"
     )
 
     static let ptBR = QCControlStrings(

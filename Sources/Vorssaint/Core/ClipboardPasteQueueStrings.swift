@@ -26,6 +26,9 @@ extension FeatureStrings {
     static func clipboardPasteQueue(_ language: AppLanguage) -> ClipboardPasteQueueStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -52,6 +55,33 @@ extension ClipboardPasteQueueStrings {
         queueEnded: "Paste queue ended",
         settingsPasteNext: "Paste Next shortcut",
         settingsPasteNextCaption: "Pastes the next clip of a paste queue. It is active only while a queue is running."
+    )
+
+    static let nl = ClipboardPasteQueueStrings(
+        pasteAsQueue: "Plak als wachtrij",
+        counterFormat: "%d van %d",
+        queueTitle: "Plakwachtrij",
+        queueEnded: "Plakwachtrij beëindigd",
+        settingsPasteNext: "Sneltoets voor ‘Plak volgende’",
+        settingsPasteNextCaption: "Plakt het volgende fragment uit de wachtrij. Alleen actief als er een plakwachtrij loopt."
+    )
+
+    static let ca = ClipboardPasteQueueStrings(
+        pasteAsQueue: "Enganxa com a cua",
+        counterFormat: "%d de %d",
+        queueTitle: "Cua d’enganxament",
+        queueEnded: "La cua d’enganxament ha acabat",
+        settingsPasteNext: "Drecera per enganxar el següent",
+        settingsPasteNextCaption: "Enganxa el retall següent de la cua. Només està activa mentre hi ha una cua en curs."
+    )
+
+    static let cs = ClipboardPasteQueueStrings(
+        pasteAsQueue: "Vložit jako frontu",
+        counterFormat: "%d z %d",
+        queueTitle: "Fronta vkládání",
+        queueEnded: "Fronta vkládání skončila",
+        settingsPasteNext: "Zkratka pro vložení další položky",
+        settingsPasteNextCaption: "Vloží další položku z fronty. Funguje jen po dobu, kdy je fronta aktivní."
     )
 
     static let ptBR = ClipboardPasteQueueStrings(

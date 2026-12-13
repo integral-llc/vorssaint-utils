@@ -1238,11 +1238,10 @@ private struct QuickEntryView: View, Equatable {
         Button(l10n.s.menuPaste) {
             history.copyQuickEntry(entry)
         }
-        if entry.richTextFile != nil {
-            Button(FeatureStrings.clipboardCapture(l10n.language).pasteAsPlainText) {
-                history.pasteQuickEntriesAsPlainText([entry])
-            }
+        Button(l10n.s.pastePlainName) {
+            history.pasteQuickEntryAsPlainText(entry, presentation: presentationID)
         }
+        .disabled(!history.canPastePlainText(entry, presentation: presentationID))
         if isRow, batchHasSeveral, isBatchSelected {
             Button(FeatureStrings.clipboardPasteQueue(l10n.language).pasteAsQueue) {
                 history.pasteQueue.startFromSelection()

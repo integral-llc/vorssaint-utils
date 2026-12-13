@@ -10,10 +10,14 @@ struct ScreenshotRepeatRegionStrings {
 }
 
 extension FeatureStrings {
-    /// Russian and English like the fork's other additions; every other
-    /// interface language reads the English.
     static func screenshotRepeatRegion(_ language: AppLanguage) -> ScreenshotRepeatRegionStrings {
-        language == .ru ? .ru : .enUS
+        switch language {
+        case .ru: return .ru
+        case .nl: return .nl
+        case .ca: return .ca
+        case .cs: return .cs
+        default: return .enUS
+        }
     }
 }
 
@@ -21,6 +25,21 @@ extension ScreenshotRepeatRegionStrings {
     static let enUS = ScreenshotRepeatRegionStrings(
         label: "Capture the last outline",
         caption: "While the capture screen shows the last outline, this takes that region in one press. R does the same."
+    )
+
+    static let nl = ScreenshotRepeatRegionStrings(
+        label: "Leg de laatste selectie vast",
+        caption: "Als de vorige omtrek op het opnamescherm staat, leg je dit gebied met één druk op de toets vast. Dit kan ook met R."
+    )
+
+    static let ca = ScreenshotRepeatRegionStrings(
+        label: "Captura l’última selecció",
+        caption: "Quan la pantalla de captura mostra l’últim contorn, pots capturar aquella regió amb una pulsació. La tecla R fa el mateix."
+    )
+
+    static let cs = ScreenshotRepeatRegionStrings(
+        label: "Zachytit poslední výběr",
+        caption: "Pokud je při pořizování snímku vidět poslední obrys, zachytíte stejnou oblast jediným stisknutím. Totéž provede klávesa R."
     )
 
     static let ru = ScreenshotRepeatRegionStrings(

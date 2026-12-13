@@ -24,6 +24,9 @@ extension FeatureStrings {
     static func layoutSwitcher(_ language: AppLanguage) -> LayoutSwitcherStrings {
         switch language {
         case .enUS: return .enUS
+        case .ca: return .ca
+        case .cs: return .cs
+        case .nl: return .nl
         case .ptBR: return .ptBR
         case .tr: return .tr
         case .ru: return .ru
@@ -58,6 +61,57 @@ extension LayoutSwitcherStrings {
         forgetLearned: "Forget learned words",
         forgetLearnedCaption: "Correcting as you type remembers ordinary words you type often and corrections you took back. They stay on this Mac and are left out of exported settings. Nothing with a digit or a symbol in it is kept.",
         learnedForgotten: "Forgotten"
+    )
+
+    static let nl = LayoutSwitcherStrings(
+        pageTitle: "Toetsenbordwisselaar",
+        hubDescription: "Typt een woord opnieuw dat met de verkeerde toetsenbordindeling is ingevoerd.",
+        enable: "Corrigeer de toetsenbordindeling",
+        enableCaption: "Koppelt je ingeschakelde indelingen op basis van wat elke toets typt. Dit werkt met elk tweetal indelingen.",
+        shortcutLabel: "Sneltoets",
+        shortcutCaption: "Typt de selectie of het woord voor de cursor opnieuw. Druk nogmaals om het oorspronkelijke woord te herstellen.",
+        automatic: "Corrigeer tijdens het typen",
+        automaticCaption: "Typt een voltooid woord automatisch opnieuw. Schakel dit uit om alleen op verzoek te corrigeren.",
+        minimumLength: "Kortste te corrigeren woord",
+        minimumLengthCaption: "Automatische correctie slaat kortere woorden over.",
+        activeNow: "Wacht op toetsaanslagen",
+        forgetLearned: "Vergeet geleerde woorden",
+        forgetLearnedCaption: "Automatische correctie onthoudt veelgebruikte woorden en correcties die je ongedaan maakt. Ze blijven op deze Mac en worden niet geëxporteerd. Woorden met cijfers of symbolen worden niet bewaard.",
+        learnedForgotten: "Vergeten"
+    )
+
+    static let ca = LayoutSwitcherStrings(
+        pageTitle: "Canviador de disposició",
+        hubDescription: "Torna a escriure una paraula introduïda amb la disposició de teclat equivocada.",
+        enable: "Corregeix la disposició de teclat equivocada",
+        enableCaption: "Relaciona les disposicions activades segons què escriu cada tecla. Funciona amb qualsevol parell.",
+        shortcutLabel: "Drecera",
+        shortcutCaption: "Torna a escriure la selecció o la paraula anterior al cursor. Torna a prémer la drecera per recuperar l’original.",
+        automatic: "Corregeix mentre escrius",
+        automaticCaption: "Torna a escriure automàticament una paraula acabada. Desactiva-ho per corregir només quan ho demanis.",
+        minimumLength: "Longitud mínima de la paraula",
+        minimumLengthCaption: "La correcció automàtica omet les paraules més curtes.",
+        activeNow: "En espera de l’escriptura",
+        forgetLearned: "Oblida les paraules apreses",
+        forgetLearnedCaption: "La correcció automàtica recorda les paraules habituals i les correccions que has desfet. Es desen en aquest Mac i s’ometen en exportar la configuració. No es conserva cap paraula amb dígits o símbols.",
+        learnedForgotten: "S’han oblidat"
+    )
+
+    static let cs = LayoutSwitcherStrings(
+        pageTitle: "Přepínač rozložení",
+        hubDescription: "Přepíše slovo zadané pomocí nesprávného rozložení klávesnice.",
+        enable: "Opravit nesprávné rozložení klávesnice",
+        enableCaption: "Propojí zapnutá rozložení podle znaků na jednotlivých klávesách. Funguje s libovolnou dvojicí.",
+        shortcutLabel: "Zkratka",
+        shortcutCaption: "Přepíše výběr nebo slovo před kurzorem. Dalším stisknutím vrátíte původní slovo.",
+        automatic: "Opravovat při psaní",
+        automaticCaption: "Automaticky přepíše dokončené slovo. Vypněte pro opravy pouze na vyžádání.",
+        minimumLength: "Nejkratší opravované slovo",
+        minimumLengthCaption: "Automatické opravy kratší slova přeskočí.",
+        activeNow: "Čeká na psaní",
+        forgetLearned: "Zapomenout naučená slova",
+        forgetLearnedCaption: "Automatické opravy si pamatují běžná často psaná slova a opravy, které jste vzali zpět. Zůstávají na tomto Macu a nezahrnují se do exportu nastavení. Slova s číslicí či symbolem se neukládají.",
+        learnedForgotten: "Zapomenuto"
     )
 
     static let ptBR = LayoutSwitcherStrings(
