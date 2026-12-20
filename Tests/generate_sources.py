@@ -2013,7 +2013,7 @@ def main():
     scratchpad_service = "Sources/Vorssaint/Services/QuickTools/ScratchpadService.swift"
     scratchpad_view = "Sources/Vorssaint/UI/Notch/NotchScratchpadView.swift"
     scratchpad_reading = "Sources/Vorssaint/UI/Scratchpad/ScratchpadView.swift"
-    write("NotchCompact.swift", "import AppKit\nimport AVFoundation\nimport Carbon.HIToolbox\nimport SwiftUI\nimport Combine\nextension NotchCompactTests {\n"
+    write("NotchCompact.swift", "import AppKit\nimport AVFoundation\nimport Carbon.HIToolbox\nimport Combine\nimport SwiftUI\nextension NotchCompactTests {\n"
           + "final class L10n: ObservableObject {\nstatic let shared = L10n()\n"
           + "@Published var language = AppLanguage.enUS\n"
           + declaration("Sources/Vorssaint/Core/Localization.swift", "    var s: Strings")
