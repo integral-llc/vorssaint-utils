@@ -37,6 +37,7 @@ enum LayoutRuEnTokenTests {
         urlChecks(suite, scorer: scorer)
         catchUpChecks(suite, scorer: scorer)
         sentenceChecks(suite, scorer: scorer)
+        spaceTimingChecks(suite)
         verificationChecks(suite)
         pendingRunChecks(suite)
         otherPairChecks(suite)
@@ -164,6 +165,7 @@ enum LayoutRuEnTokenTests {
             ("z ltkf. ", "я делаю ", "a one-letter word goes over with the word that settles the sentence"),
             ("Z ltkf. ", "Я делаю ", "a capital stays a capital"),
             ("yt pyf. ", "не знаю ", "a two-letter word too short to judge goes over with it"),
+            ("Yt gjvy. ", "Не помню ", "the initial capital and the final ю both carry over"),
             ("b z ltkf. ", "и я делаю ", "every open word back to the start of the run goes over"),
             ("Z ltkd⌫f. ", "Я делаю ", "fixing a typo in the word being typed keeps the words before it"),
             ("Z x⌫⌫ ltkf. ", "Я делаю ", "deleting back into the last word keeps the run up to it"),
@@ -185,6 +187,41 @@ enum LayoutRuEnTokenTests {
         let late = typedSentence("z ltkf. ", scorer: scorer, lateKey: "x")
         suite.expect(late == "z ltkf. x",
                      "a key typed while the field is asked stops the edit, and nothing is deleted: `\(late)`")
+    }
+
+    private static func spaceTimingChecks(_ suite: TestSuite) {
+        var field: String?
+        var retry: (() -> Void)?
+        var results: [String] = []
+        func check(_ typed: String = "yt gjvy.") {
+            retry = nil
+            LayoutPendingRun.readShownText(typed, ending: .space, read: { length in
+                suite.expect(length == (typed + " ").utf16.count, "the query includes the trailing space")
+                return field
+            }, retry: { retry = $0 }) { shown in
+                let leading = LayoutPendingRun.verified(["yt"], text: { $0 }, before: "gjvy.", shown: shown)
+                results.append(leading.isEmpty ? "помню" : LayoutSwitcherSupport.matchingShownCase(
+                    "не помню", typed: typed, shown: shown))
+            }
+        }
+        check()
+        suite.expect(results.isEmpty && retry != nil, "the field may not yet contain the space")
+        field = "Yt gjvy. "
+        retry?()
+        suite.expect(results == ["Не помню"], "a late space confirms the phrase with the app's capital")
+        check()
+        suite.expect(results.count == 2 && retry == nil, "a confirmed phrase goes through immediately")
+        field = " Yt gjvy."
+        check()
+        field = "xx gjvy. "
+        retry?()
+        suite.expect(results.count == 3 && results.last == "помню", "a different prefix never goes over")
+        field = nil
+        check()
+        retry?()
+        suite.expect(results.count == 4 && results.last == "помню", "an unreadable field gets just one retry")
+        check("gjvy.")
+        suite.expect(results.count == 5 && retry == nil, "a single word never waits for the space")
     }
 
     private static func verificationChecks(_ suite: TestSuite) {

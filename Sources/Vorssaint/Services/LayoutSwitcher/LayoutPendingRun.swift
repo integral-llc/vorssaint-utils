@@ -78,6 +78,28 @@ struct LayoutPendingRun: Equatable {
         }
     }
 
+    /// The event tap can see Space before the editor has inserted it. Give
+    /// the editor one more turn to show the complete phrase before falling
+    /// back to the last word. Return has its own check after a possible send.
+    static func readShownText(_ typed: String, ending: LayoutTypingBuffer.Ending,
+                              read: @escaping (Int) -> String?,
+                              retry: (@escaping () -> Void) -> Void,
+                              completion: @escaping (String?) -> Void) {
+        guard ending != .newline else { return completion(nil) }
+        let after = ending == .space ? " " : ""
+        let length = typed.utf16.count + after.utf16.count
+        func snapshot() -> String? {
+            guard let shown = read(length), shown.hasSuffix(after) else { return nil }
+            return String(shown.dropLast(after.count))
+        }
+        let shown = snapshot()
+        if ending == .space, typed.contains(" "), shown == nil {
+            retry { completion(snapshot()) }
+        } else {
+            completion(shown)
+        }
+    }
+
     /// `followers` as they may go over: all of them when the field shows them
     /// and the word after them exactly where the run says, ignoring case,
     /// which apps change on their own; none otherwise. The run only knows

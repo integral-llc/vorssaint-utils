@@ -718,7 +718,25 @@ final class LayoutSwitcherService: ObservableObject {
             ? []
             : followers(of: decision.open, typedOn: current, language: typedLanguage, into: candidate)
         let proposedText = proposed.map { $0.original + " " }.joined() + finished.token
-        let shown = shownText(of: proposedText, ending: finished.ending)
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        LayoutPendingRun.readShownText(proposedText, ending: finished.ending, read: { length in
+            SelectedTextReader.textBeforeCaret(processID: pid, length: length)
+        }, retry: { retry in
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(20)) { [weak self] in
+                guard let self, self.eventLock.withLock({ self.activity == finished.activity }),
+                      NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+                      !IsSecureEventInputEnabled() else { return }
+                retry()
+            }
+        }) { [weak self] shown in
+            self?.applyRewrite(finished, as: candidate, from: current, at: now,
+                               proposed: proposed, shown: shown)
+        }
+    }
+
+    private func applyRewrite(_ finished: FinishedWord, as candidate: Candidate,
+                              from current: EnabledLayout, at now: Date,
+                              proposed: [(original: String, corrected: String)], shown: String?) {
         // The field was asked while typing went on; what it said, and what
         // the deletes would reach, may already be out of date.
         guard eventLock.withLock({ activity == finished.activity }) else { return }
@@ -752,20 +770,6 @@ final class LayoutSwitcherService: ObservableObject {
                                              leadingOriginal: original,
                                              leadingCorrected: corrected))
         }
-    }
-
-    /// `typed` as the field shows it, which can differ in its capitals, or nil
-    /// when the field does not say. After Return the line may be gone.
-    private func shownText(of typed: String, ending: LayoutTypingBuffer.Ending) -> String? {
-        let after = ending == .space ? " " : ""
-        guard ending != .newline,
-              let shown = NSWorkspace.shared.frontmostApplication.flatMap({
-                  SelectedTextReader.textBeforeCaret(processID: $0.processIdentifier,
-                                                     length: (typed + after).utf16.count)
-              }),
-              shown.hasSuffix(after)
-        else { return nil }
-        return String(shown.dropLast(after.count))
     }
 
     /// The open words that go over with a rewritten word, nearest first back
