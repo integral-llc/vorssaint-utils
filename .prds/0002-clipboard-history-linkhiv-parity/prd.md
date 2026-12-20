@@ -1,6 +1,6 @@
 # PRD-0002: Clipboard History parity with Linkhiv
 
-**Status:** draft
+**Status:** done
 **Created:** 2026-12-08
 **Author:** Eugene Rata
 
