@@ -59,13 +59,13 @@ enum NotchKeepAwakeSupport {
         let provisional = geometry.compactTimerGeometry(showsDownloads: false,
                                                         wing: NotchTimerSupport.stripWingRange.lowerBound)
         let height = provisional.compactActivityContentHeight
-        let textSize = NotchKeepAwakeStripStyle.textSize(height: height)
+        let textSize = NotchQuietStripStyle.textSize(height: height)
         let reading = end.map {
             (NotchAgentSupport.readingShape(compactText(until: $0, now: now, locale: locale)) as NSString)
                 .size(withAttributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: textSize, weight: .medium)])
                 .width.rounded(.up)
         } ?? symbolWidth(openSymbol, size: textSize)
-        let iconSize = NotchKeepAwakeStripStyle.iconSize(height: height)
+        let iconSize = NotchQuietStripStyle.iconSize(height: height)
         let mark = symbolWidth(symbol, size: iconSize)
             + provisional.compactActivityEdgeInset(boxHeight: iconSize, radius: iconSize / 2)
         return max(reading + provisional.compactActivityEdgeInset(boxHeight: textSize * 0.72, radius: 0), mark)

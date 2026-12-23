@@ -839,7 +839,7 @@ final class NotchService: ObservableObject {
                                                         wing: NotchTimerSupport.stripWingRange.lowerBound)
         let height = provisional.compactActivityContentHeight
         let timer = NotchTimerService.shared
-        let size = NotchTimerSupport.stripTextSize(height: height)
+        let size = NotchQuietStripStyle.textSize(height: height)
         let text = NotchTimerSupport.compactText(for: timer.session, at: timer.now,
                                                  locale: Locale(identifier: L10n.shared.language.rawValue))
         let reading = (NotchAgentSupport.readingShape(text) as NSString).size(withAttributes: [
@@ -865,7 +865,8 @@ final class NotchService: ObservableObject {
             return provisional.compactActivityEdgeInset(boxHeight: 9, radius: 0) + calendarClockWidth
         default:
             // Every mark the strip shows is about a square of its point size.
-            let side = NotchTimerSupport.stripIconSize(height: height)
+            let side = companion == nil ? NotchQuietStripStyle.iconSize(height: height)
+                : NotchTimerSupport.stripIconSize(height: height)
             return side + provisional.compactActivityEdgeInset(boxHeight: side, radius: side / 2)
         }
     }

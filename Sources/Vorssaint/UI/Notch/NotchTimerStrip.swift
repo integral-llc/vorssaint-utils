@@ -23,8 +23,8 @@ struct NotchTimerStrip: View {
 
     private var geometry: NotchGeometry { displayGeometry ?? service.compactActivityGeometry }
     private var companion: NotchCompactActivity? { service.compactCompanion }
-    private var iconSize: CGFloat { NotchTimerSupport.stripIconSize(height: geometry.compactActivityContentHeight) }
-    private var textSize: CGFloat { NotchTimerSupport.stripTextSize(height: geometry.compactActivityContentHeight) }
+    private var iconSize: CGFloat { NotchQuietStripStyle.iconSize(height: geometry.compactActivityContentHeight) }
+    private var textSize: CGFloat { NotchQuietStripStyle.textSize(height: geometry.compactActivityContentHeight) }
     private var iconInset: CGFloat {
         guard !geometry.compactActivityUsesFooter else { return 0 }
         if let companion { return NotchCompanionMark.inset(companion, geometry: geometry) }
@@ -50,7 +50,7 @@ struct NotchTimerStrip: View {
                             Image(systemName: timer.session.completed ? "checkmark.circle"
                                   : timer.session.isPaused ? "pause.circle" : timer.session.countsUp ? "stopwatch" : "timer")
                                 .font(.system(size: iconSize, weight: .medium))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(NotchQuietStripStyle.timerTint)
                         }
                     }
                 }
@@ -85,7 +85,7 @@ struct NotchTimerStrip: View {
                 if geometry.compactActivityWingWidth >= 42 {
                     Text(text)
                         .font(.system(size: textSize, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(NotchQuietStripStyle.timerTint)
                         .lineLimit(1).minimumScaleFactor(0.65)
                         .modifier(NotchRollingDigits(value: text, countsDown: !timer.session.countsUp, everySecond: false))
                         // A reading that gains or loses a character, like

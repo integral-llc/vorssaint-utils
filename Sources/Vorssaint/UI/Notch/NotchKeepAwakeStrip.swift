@@ -36,8 +36,8 @@ struct NotchKeepAwakeStrip: View {
         let geometry = displayGeometry ?? service.compactActivityGeometry
         let height = geometry.compactActivityContentHeight
         let wing = geometry.compactActivityWingWidth
-        let iconSize = NotchKeepAwakeStripStyle.iconSize(height: height)
-        let textSize = NotchKeepAwakeStripStyle.textSize(height: height)
+        let iconSize = NotchQuietStripStyle.iconSize(height: height)
+        let textSize = NotchQuietStripStyle.textSize(height: height)
         return Button { service.openActivity(NotchCompactActivity.keepAwake.module) } label: {
             HStack(spacing: 0) {
                 Group {
@@ -74,7 +74,7 @@ struct NotchKeepAwakeStrip: View {
                 .padding(.trailing, geometry.compactActivityEdgeInset(boxHeight: textSize * 0.72, radius: 0))
                 .frame(width: wing, height: height, alignment: .trailing)
             }
-            .foregroundStyle(NotchKeepAwakeStripStyle.tint)
+            .foregroundStyle(NotchQuietStripStyle.keepAwakeTint)
             .frame(height: height)
             .contentShape(Rectangle())
         }
