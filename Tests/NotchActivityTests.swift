@@ -97,6 +97,14 @@ enum NotchActivityTests {
                 }
             }
         }
+        for height: CGFloat in [16, 22, 26, 32] {
+            let icon = NotchKeepAwakeStripStyle.iconSize(height: height)
+            let text = NotchKeepAwakeStripStyle.textSize(height: height)
+            suite.expect(icon <= NotchTimerSupport.stripIconSize(height: height)
+                         && text <= NotchTimerSupport.stripTextSize(height: height)
+                         && icon <= NotchKeepAwakeStripStyle.iconCap && text <= NotchKeepAwakeStripStyle.textCap,
+                         "the cup and time left draw no larger than the timer's, at a \(height) point strip")
+        }
         keepAwakeDateContracts(suite, now: now, locale: locale)
     }
 

@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// The closed island while Keep Awake runs: the cup of its tile left of the
-/// camera, in the tile's yellow, and on the right the time a timed session
+/// camera, in a dimmed tile yellow, and on the right the time a timed session
 /// has left, or infinity for one without an end. Both open Controls, where
 /// the tile is. The wings are as wide as the wider side needs. The resting
 /// date sits in the middle, which is empty wherever no real camera is.
@@ -36,8 +36,8 @@ struct NotchKeepAwakeStrip: View {
         let geometry = displayGeometry ?? service.compactActivityGeometry
         let height = geometry.compactActivityContentHeight
         let wing = geometry.compactActivityWingWidth
-        let iconSize = NotchTimerSupport.stripIconSize(height: height)
-        let textSize = NotchTimerSupport.stripTextSize(height: height)
+        let iconSize = NotchKeepAwakeStripStyle.iconSize(height: height)
+        let textSize = NotchKeepAwakeStripStyle.textSize(height: height)
         return Button { service.openActivity(NotchCompactActivity.keepAwake.module) } label: {
             HStack(spacing: 0) {
                 Group {
@@ -74,7 +74,7 @@ struct NotchKeepAwakeStrip: View {
                 .padding(.trailing, geometry.compactActivityEdgeInset(boxHeight: textSize * 0.72, radius: 0))
                 .frame(width: wing, height: height, alignment: .trailing)
             }
-            .foregroundStyle(.yellow)
+            .foregroundStyle(NotchKeepAwakeStripStyle.tint)
             .frame(height: height)
             .contentShape(Rectangle())
         }
