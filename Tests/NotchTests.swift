@@ -2204,6 +2204,7 @@ enum NotchTests {
         NotchSectionPagingTests.run(suite)
         NotchKeyboardLightTests.run(suite)
         NotchActivityTests.run(suite)
+        NotchSystemActivityTests.run(suite)
         NotchWatchTests.run(suite)
         NotchTVCastTests.run(suite)
         NotchDateTests.run { suite.expect($0, $1) }

@@ -439,6 +439,7 @@ if (( TEST )); then
         Sources/Vorssaint/Services/Notch/NotchSupport.swift
         Sources/Vorssaint/Services/Notch/NotchDateSupport.swift
         Sources/Vorssaint/Services/Notch/NotchMenuBarSpace.swift
+        Sources/Vorssaint/Services/Notch/NotchSystemActivityMonitor.swift
         Sources/Vorssaint/Services/Notch/NotchAudioLevelSupport.swift
         Sources/Vorssaint/Services/Notch/NotchVolumeKeyGate.swift
         Sources/Vorssaint/Services/Notch/NotchMusicSupport.swift

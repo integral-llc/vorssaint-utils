@@ -1306,6 +1306,7 @@ final class NotchService: ObservableObject {
         showsOnAllDisplays = displayPreference == .all
         updateFullscreenDisplays()
         updateScreen()
+        NotchSystemActivityMonitor.shared.start { [weak self] in self?.screenParametersDidChange() }
         syncAppFullscreenMonitoring()
         syncPointerFollowing()
         syncGestures()
@@ -1440,6 +1441,7 @@ final class NotchService: ObservableObject {
         sectionScroll = NotchSectionScroll()
         stopMenuSpaceMonitoring()
         stopHostedStatusMonitoring()
+        NotchSystemActivityMonitor.shared.stop()
         menuSpaceRoom = nil
         geometry.compactSideRoom = nil
         hoverWork?.cancel(); hoverWork = nil
@@ -4374,7 +4376,8 @@ final class NotchService: ObservableObject {
                                      capsuleFit: NotchCapsuleFit.current(),
                                      hideMenuBarGap: UserDefaults.standard.bool(forKey: DefaultsKey.notchHideMenuBarGap),
                                      outline: UserDefaults.standard.bool(forKey: DefaultsKey.notchOutlineEnabled),
-                                     barEdge: 1 / max(1, screen.backingScaleFactor))
+                                     barEdge: 1 / max(1, screen.backingScaleFactor),
+                                     minimumCameraWidth: NotchSystemActivityMonitor.shared.cameraWidth(on: screen))
         geometry.restingText = restingText()
         return geometry
     }
